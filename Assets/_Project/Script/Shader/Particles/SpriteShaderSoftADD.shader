@@ -1,54 +1,48 @@
-Shader "Curved World/SpriteShaderSoftADD" {
-	Properties {
-		[NoScaleOffset] Texture2D_SpriteShaderSoftADD ("Texture2D", 2D) = "white" {}
-		Intensity_SpriteShaderSoftADD ("Intensity", Range(0, 10)) = 1
-		SPF_SpriteShaderSoftADD ("Soft Particles Factor", Range(0, 10)) = 1
-		[ToggleUI] SP_SpriteShaderSoftADD ("Soft Particles", Float) = 1
-		[HideInInspector] _QueueOffset ("_QueueOffset", Float) = 0
-		[HideInInspector] _QueueControl ("_QueueControl", Float) = -1
-		[HideInInspector] [NoScaleOffset] unity_Lightmaps ("unity_Lightmaps", 2DArray) = "" {}
-		[HideInInspector] [NoScaleOffset] unity_LightmapsInd ("unity_LightmapsInd", 2DArray) = "" {}
-		[HideInInspector] [NoScaleOffset] unity_ShadowMasks ("unity_ShadowMasks", 2DArray) = "" {}
-	}
-	//DummyShaderTextExporter
-	SubShader{
-		Tags { "RenderType" = "Opaque" }
-		LOD 200
+Shader "Curved World/SpriteShaderSoftADD"
+{
+    Properties
+    {
+        [NoScaleOffset] Texture2D_SpriteShaderSoftADD ("Texture2D", 2D) = "white" {}
+        Intensity_SpriteShaderSoftADD ("Intensity", Range(0, 10)) = 1
+        SPF_SpriteShaderSoftADD ("Soft Particles Factor", Range(0, 10)) = 1
+        [ToggleUI] SP_SpriteShaderSoftADD ("Soft Particles", Float) = 1
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Transparent" "Queue"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        Blend SrcAlpha One
+        ZWrite Off
+        Cull Off
 
-		Pass
-		{
-			HLSLPROGRAM
-			#pragma vertex vert
-			#pragma fragment frag
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-			float4x4 unity_ObjectToWorld;
-			float4x4 unity_MatrixVP;
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
 
-			struct Vertex_Stage_Input
-			{
-				float4 pos : POSITION;
-			};
+            TEXTURE2D(Texture2D_SpriteShaderSoftADD);
+            SAMPLER(samplerTexture2D_SpriteShaderSoftADD);
+            half Intensity_SpriteShaderSoftADD;
 
-			struct Vertex_Stage_Output
-			{
-				float4 pos : SV_POSITION;
-			};
+            Varyings vert(Attributes input)
+            {
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                o.uv = input.uv;
+                o.color = input.color;
+                return o;
+            }
 
-			Vertex_Stage_Output vert(Vertex_Stage_Input input)
-			{
-				Vertex_Stage_Output output;
-				output.pos = mul(unity_MatrixVP, mul(unity_ObjectToWorld, input.pos));
-				return output;
-			}
-
-			float4 frag(Vertex_Stage_Output input) : SV_TARGET
-			{
-				return float4(1.0, 1.0, 1.0, 1.0); // RGBA
-			}
-
-			ENDHLSL
-		}
-	}
-	Fallback "Hidden/Shader Graph/FallbackError"
-	//CustomEditor "UnityEditor.ShaderGraph.GenericShaderGraphMaterialGUI"
+            half4 frag(Varyings i) : SV_Target
+            {
+                half4 tex = SAMPLE_TEXTURE2D(Texture2D_SpriteShaderSoftADD, samplerTexture2D_SpriteShaderSoftADD, i.uv);
+                return half4(tex.rgb * i.color.rgb * Intensity_SpriteShaderSoftADD, tex.a * i.color.a);
+            }
+            ENDHLSL
+        }
+    }
 }

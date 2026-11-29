@@ -23,16 +23,25 @@ namespace AssetRipperPatches.Editor
 
 		static AudioMixerPostprocessor()
 		{
-			Assembly editorAssembly = typeof(AssetPostprocessor).Assembly;
-			AudioMixerEffectControllerType = editorAssembly.GetType("UnityEditor.Audio.AudioMixerEffectController", true);
-			PreallocateGUIDsMethod = AudioMixerEffectControllerType.GetMethod("PreallocateGUIDs", BindingFlags.Public | BindingFlags.Instance);
-			if (PreallocateGUIDsMethod == null)
+			try
 			{
-				Debug.LogError("AudioMixerEffectController.PreallocateGUIDs() method is missing in this version of Unity. Audio effect parameter values will be reset to default.");
-			}
+				Assembly editorAssembly = typeof(AssetPostprocessor).Assembly;
+				AudioMixerEffectControllerType = editorAssembly.GetType("UnityEditor.Audio.AudioMixerEffectController", false);
+				if (AudioMixerEffectControllerType != null)
+				{
+					PreallocateGUIDsMethod = AudioMixerEffectControllerType.GetMethod("PreallocateGUIDs", BindingFlags.Public | BindingFlags.Instance);
+				}
 
-			Type mixerEffectDefinitionsType = editorAssembly.GetType("UnityEditor.Audio.MixerEffectDefinitions", true);
-			GetAudioEffectNamesMethod = mixerEffectDefinitionsType.GetMethod("GetAudioEffectNames", BindingFlags.Public | BindingFlags.Static);
+				Type mixerEffectDefinitionsType = editorAssembly.GetType("UnityEditor.Audio.MixerEffectDefinitions", false);
+				if (mixerEffectDefinitionsType != null)
+				{
+					GetAudioEffectNamesMethod = mixerEffectDefinitionsType.GetMethod("GetAudioEffectNames", BindingFlags.Public | BindingFlags.Static);
+				}
+			}
+			catch (Exception)
+			{
+				// Ignore safely in unsupported Unity versions
+			}
 		}
 
 		static void OnPostprocessAllAssets(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
