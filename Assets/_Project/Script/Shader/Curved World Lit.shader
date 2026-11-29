@@ -80,14 +80,14 @@ Shader "Curved World/Curved World Lit"
             Varyings vert(Attributes input)
             {
                 Varyings output;
-                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(input.normalOS);
 
-                output.positionCS = posInputs.positionCS;
-                output.positionWS = posInputs.positionWS;
+                output.positionWS = posWS;
+                output.positionCS = TransformWorldToHClip(posWS);
                 output.normalWS = normInputs.normalWS;
                 output.uv = TRANSFORM_TEX(input.uv, _Texture);
-                output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
+                output.fogFactor = ComputeFogFactor(output.positionCS.z);
                 output.color = input.color;
                 return output;
             }
@@ -99,11 +99,16 @@ Shader "Curved World/Curved World Lit"
                 half3 albedo = tex.rgb * tint;
 
                 float3 normalWS = normalize(input.normalWS);
+                float3 viewDirWS = normalize(GetWorldSpaceViewDir(input.positionWS));
                 Light mainLight = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-                half NdotL = saturate(dot(normalWS, mainLight.direction));
-                half3 ambient = SampleSH(normalWS);
-                half3 lit = albedo * (ambient + mainLight.color * NdotL * mainLight.shadowAttenuation);
 
+                // Soft stylized wrap diffuse + crisp rim highlight
+                half NdotL = saturate(dot(normalWS, mainLight.direction) * 0.75h + 0.25h);
+                half3 ambient = SampleSH(normalWS) * 0.85h + half3(0.12h, 0.14h, 0.18h);
+                half fresnel = pow(1.0h - saturate(dot(normalWS, viewDirWS)), 3.0h);
+                half3 rim = fresnel * half3(0.18h, 0.20h, 0.24h);
+
+                half3 lit = albedo * (ambient + mainLight.color * NdotL * mainLight.shadowAttenuation) + rim;
                 lit = MixFog(lit, input.fogFactor);
                 return half4(lit, tex.a);
             }

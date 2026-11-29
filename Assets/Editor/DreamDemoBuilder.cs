@@ -164,8 +164,6 @@ namespace Workaholic.Editor
             var coinClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Assets/Audio/Coin collected.ogg");
             var powerUpClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Assets/Audio/Power up.ogg");
             var nitroClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Assets/Audio/Bike/Nitro boost.ogg");
-            var jumpClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Assets/Audio/Bike/Motorbike acceleration.ogg");
-            var slideClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Assets/Audio/Bike/Motorcycle pass by.ogg");
 
             // Setup Serialized Properties for PlayerController
             SerializedObject so = new SerializedObject(pc);
@@ -175,8 +173,6 @@ namespace Workaholic.Editor
             so.FindProperty("coinSound").objectReferenceValue = coinClip;
             so.FindProperty("powerUpSound").objectReferenceValue = powerUpClip;
             so.FindProperty("nitroSound").objectReferenceValue = nitroClip;
-            so.FindProperty("jumpSound").objectReferenceValue = jumpClip;
-            so.FindProperty("slideSound").objectReferenceValue = slideClip;
 
             // Visuals Root
             Transform visualRoot = playerGo.transform.Find("Visuals");
@@ -229,7 +225,7 @@ namespace Workaholic.Editor
             so.FindProperty("riderVisual").objectReferenceValue = riderChild;
             so.ApplyModifiedProperties();
 
-            pc.ConfigureComponents(engineSrc, sfxSrc, crashClip, coinClip, powerUpClip, nitroClip, visualRoot, riderChild, jumpClip, slideClip);
+            pc.ConfigureComponents(engineSrc, sfxSrc, crashClip, coinClip, powerUpClip, nitroClip, visualRoot, riderChild);
 
             return playerGo;
         }
@@ -285,14 +281,15 @@ namespace Workaholic.Editor
                 "Assets/_Project/Assets/Models/Obstacles/Bike/Lead/Lead.prefab"
             });
 
-            SetArrayProperty(so.FindProperty("lowObstaclePrefabs"), new string[] {
-                "Assets/_Project/Assets/Models/Obstacles/Plate/Plate.prefab",
-                "Assets/_Project/Assets/Models/Decorations/Props/Fence.prefab"
+            // Motorbike riders
+            SetArrayProperty(so.FindProperty("driverPrefabs"), new string[] {
+                "Assets/_Project/Assets/Models/Decorations/Driver/Normal human/Normal human.prefab",
+                "Assets/_Project/Assets/Models/Decorations/Driver/Full face helmet/Full face helmet.prefab",
+                "Assets/_Project/Assets/Models/Decorations/Driver/Grandpa/Grandpa.prefab",
+                "Assets/_Project/Assets/Models/Decorations/Driver/Racing boy/Racing boy.prefab"
             });
-
-            SetArrayProperty(so.FindProperty("highObstaclePrefabs"), new string[] {
-                "Assets/_Project/Assets/Models/Decorations/Props/Ad board.prefab"
-            });
+            so.FindProperty("ninjaLeadDriverPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Assets/Models/Decorations/Driver/Ninja Lead/Ninja Lead.prefab");
+            so.FindProperty("shipperDriverPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Assets/Models/Decorations/Driver/Shipper/Shipper.prefab");
 
             // Scenery
             SetArrayProperty(so.FindProperty("buildingPrefabs"), new string[] {
@@ -308,8 +305,7 @@ namespace Workaholic.Editor
             SetArrayProperty(so.FindProperty("propPrefabs"), new string[] {
                 "Assets/_Project/Assets/Models/Decorations/Low poly tree/low poly tree.prefab",
                 "Assets/_Project/Assets/Models/Decorations/Props/Trash bin.prefab",
-                "Assets/_Project/Assets/Models/Decorations/Props/electrical box.prefab",
-                "Assets/_Project/Assets/Models/Decorations/Props/Flag.prefab"
+                "Assets/_Project/Assets/Models/Decorations/Props/electrical box.prefab"
             });
 
             so.ApplyModifiedProperties();
@@ -391,7 +387,7 @@ namespace Workaholic.Editor
             var shopBtn = CreateButton("ShopButton", startT, "NÂNG CẤP", new Vector2(0.5f, 0.39f), new Vector2(0.5f, 0.39f), new Vector2(-130f, 0f), new Vector2(240f, 88f), new Color(0.95f, 0.62f, 0.12f), 32, fontAsset);
             var settingsBtn = CreateButton("SettingsButton", startT, "CÀI ĐẶT", new Vector2(0.5f, 0.39f), new Vector2(0.5f, 0.39f), new Vector2(130f, 0f), new Vector2(240f, 88f), new Color(0.22f, 0.45f, 0.85f), 32, fontAsset);
 
-            var ctrl = CreateText("Controls", startT, "A / D hoặc Mũi tên: Chuyển làn\nW / Space: Nhảy qua rào cản  |  S: Cúi người né biển báo", 28, TextAlignmentOptions.Center, fontAsset);
+            var ctrl = CreateText("Controls", startT, "A / D hoặc Mũi tên (hoặc Vuốt trái / phải): Chuyển làn né xe", 28, TextAlignmentOptions.Center, fontAsset);
             ctrl.GetComponent<TMP_Text>().color = new Color(0.9f, 0.9f, 0.9f, 0.9f);
             SetRect(ctrl.GetComponent<RectTransform>(), new Vector2(0.5f, 0.22f), new Vector2(0.5f, 0.22f), Vector2.zero, new Vector2(920f, 130f));
 

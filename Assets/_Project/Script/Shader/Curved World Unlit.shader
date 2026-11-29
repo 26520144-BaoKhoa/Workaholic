@@ -67,10 +67,11 @@ Shader "Curved World/Curved World Unlit"
             Varyings vert(Attributes input)
             {
                 Varyings output;
-                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionCS = posInputs.positionCS;
+                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
+
+                output.positionCS = TransformWorldToHClip(posWS);
                 output.uv = TRANSFORM_TEX(input.uv, _Texture);
-                output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
+                output.fogFactor = ComputeFogFactor(output.positionCS.z);
                 return output;
             }
 

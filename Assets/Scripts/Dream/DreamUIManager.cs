@@ -129,6 +129,15 @@ namespace Workaholic.Dream
             if (shopScreen != null) shopScreen.SetActive(false);
             if (settingsScreen != null) settingsScreen.SetActive(false);
             if (pauseScreen != null) pauseScreen.SetActive(false);
+
+            if (startScreen != null)
+            {
+                var ctrlText = startScreen.transform.Find("Controls")?.GetComponent<TMP_Text>();
+                if (ctrlText != null)
+                {
+                    ctrlText.text = "A / D hoặc Mũi tên (hoặc Vuốt trái / phải): Chuyển làn né xe";
+                }
+            }
         }
 
         private void Update()

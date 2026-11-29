@@ -13,7 +13,7 @@ namespace Workaholic.Dream
     {
         [Header("Obstacle Configuration")]
         [SerializeField] private ObstaclePassType obstacleType = ObstaclePassType.MustDodge;
-        [SerializeField] private float oncomingSpeed = 0f; // If > 0, moves towards player on lane
+        [SerializeField] private float forwardSpeed = 0f; // Moves forward (+Z) slower than player
         [SerializeField] private GameObject visualModel;
         [SerializeField] private GameObject brokenFxPrefab;
 
@@ -21,25 +21,42 @@ namespace Workaholic.Dream
 
         private Rigidbody _rb;
         private bool _isSmashed;
+        private Transform _playerTransform;
+        private const float TRAFFIC_ACTIVATE_DISTANCE = 50f;
 
         public void Configure(ObstaclePassType type, float speed = 0f)
         {
             obstacleType = type;
-            oncomingSpeed = speed;
+            forwardSpeed = speed;
         }
 
         private void Awake()
         {
             _rb = GetComponent<Rigidbody>();
+            var playerGo = GameObject.FindGameObjectWithTag("Player");
+            if (playerGo != null) _playerTransform = playerGo.transform;
         }
 
         private void Update()
         {
             if (_isSmashed) return;
 
-            if (oncomingSpeed > 0f)
+            if (_playerTransform != null)
             {
-                transform.Translate(Vector3.back * (oncomingSpeed * Time.deltaTime), Space.World);
+                float dz = transform.position.z - _playerTransform.position.z;
+                if (dz < -25f)
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+                if (forwardSpeed > 0f && dz <= TRAFFIC_ACTIVATE_DISTANCE && dz >= -10f)
+                {
+                    transform.Translate(Vector3.forward * (forwardSpeed * Time.deltaTime), Space.World);
+                }
+            }
+            else if (forwardSpeed > 0f)
+            {
+                transform.Translate(Vector3.forward * (forwardSpeed * Time.deltaTime), Space.World);
             }
         }
 

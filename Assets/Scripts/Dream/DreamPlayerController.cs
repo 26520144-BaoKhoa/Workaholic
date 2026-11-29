@@ -22,11 +22,8 @@ namespace Workaholic.Dream
         [SerializeField] private float speedIncreaseRate = 0.15f; // Speed increases per second
         [SerializeField] private float nitroSpeedMultiplier = 1.7f;
 
-        [Header("Jump & Slide")]
-        [SerializeField] private float jumpForce = 9.5f;
+        [Header("Gravity")]
         [SerializeField] private float gravity = -26f;
-        [SerializeField] private float fastFallMultiplier = 1.8f;
-        [SerializeField] private float slideDuration = 0.75f;
 
         [Header("Model & Visuals")]
         [SerializeField] private Transform bikeVisual;
@@ -38,8 +35,6 @@ namespace Workaholic.Dream
         [Header("Audio")]
         [SerializeField] private AudioSource engineAudio;
         [SerializeField] private AudioSource sfxAudio;
-        [SerializeField] private AudioClip jumpSound;
-        [SerializeField] private AudioClip slideSound;
         [SerializeField] private AudioClip crashSound;
         [SerializeField] private AudioClip coinSound;
         [SerializeField] private AudioClip powerUpSound;
@@ -49,7 +44,6 @@ namespace Workaholic.Dream
         public int CurrentLane { get; private set; } = 1; // 0 = Left, 1 = Middle, 2 = Right
         public float CurrentSpeed { get; private set; }
         public bool IsGrounded => _characterController.isGrounded;
-        public bool IsSliding { get; private set; }
         public bool IsNitroActive { get; private set; }
         public bool HasShield { get; private set; }
         public bool IsMagnetActive { get; private set; }
@@ -59,15 +53,10 @@ namespace Workaholic.Dream
         private Vector3 _velocity;
         private float _targetX;
         private float _currentTilt;
-        private float _slideTimer;
         private float _nitroTimer;
         private float _magnetTimer;
-        private float _jumpBufferTimer;
-        private float _coyoteTimer;
-        private bool _wasGrounded;
-        private float _landingSquash = 1f;
-        private float _originalControllerHeight;
-        private Vector3 _originalControllerCenter;
+        private ParticleSystem _exhaustVfx;
+        private ParticleSystem _speedLinesVfx;
 
         // Swipe input tracking
         private Vector2 _touchStartPos;
@@ -79,7 +68,7 @@ namespace Workaholic.Dream
         public event Action<string, float> OnPowerUpActivated; // name, duration
         public event Action OnPlayerCrashed;
 
-        public void ConfigureComponents(AudioSource engine, AudioSource sfx, AudioClip crash, AudioClip coin, AudioClip powerUp, AudioClip nitro, Transform bike, Transform rider, AudioClip jump = null, AudioClip slide = null)
+        public void ConfigureComponents(AudioSource engine, AudioSource sfx, AudioClip crash, AudioClip coin, AudioClip powerUp, AudioClip nitro, Transform bike, Transform rider)
         {
             engineAudio = engine;
             sfxAudio = sfx;
@@ -89,8 +78,6 @@ namespace Workaholic.Dream
             nitroSound = nitro;
             bikeVisual = bike;
             riderVisual = rider;
-            if (jump != null) jumpSound = jump;
-            if (slide != null) slideSound = slide;
         }
 
         public void NotifyCoinCollected(int amount = 1)
@@ -104,8 +91,6 @@ namespace Workaholic.Dream
         {
             _characterController = GetComponent<CharacterController>();
             if (_characterController == null) _characterController = gameObject.AddComponent<CharacterController>();
-            _originalControllerHeight = _characterController.height;
-            _originalControllerCenter = _characterController.center;
             CurrentSpeed = startSpeed;
             _targetX = 0f;
         }
@@ -167,6 +152,70 @@ namespace Workaholic.Dream
                 nitroGo.SetActive(false);
                 nitroVfx = nitroGo;
             }
+
+            if (sparkVfx == null)
+            {
+                var sparkGo = new GameObject("CrashSparksVFX");
+                sparkGo.transform.SetParent(transform, false);
+                sparkGo.transform.localPosition = new Vector3(0f, 0.8f, 0.9f);
+                sparkVfx = sparkGo.AddComponent<ParticleSystem>();
+                var main = sparkVfx.main;
+                main.playOnAwake = false;
+                main.loop = false;
+                main.startLifetime = 0.45f;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 14f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.2f), new Color(1f, 0.35f, 0.05f));
+                main.gravityModifier = 1.5f;
+                var emission = sparkVfx.emission;
+                emission.rateOverTime = 0f;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 28) });
+                var shape = sparkVfx.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 0.3f;
+            }
+
+            if (_exhaustVfx == null)
+            {
+                var exGo = new GameObject("ExhaustTrailVFX");
+                exGo.transform.SetParent(parent, false);
+                exGo.transform.localPosition = new Vector3(0.22f, 0.28f, -1.0f);
+                _exhaustVfx = exGo.AddComponent<ParticleSystem>();
+                var main = _exhaustVfx.main;
+                main.startLifetime = 0.45f;
+                main.startSpeed = 2.5f;
+                main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.32f);
+                main.startColor = new Color(0.85f, 0.85f, 0.88f, 0.35f);
+                var emission = _exhaustVfx.emission;
+                emission.rateOverTime = 14f;
+                var shape = _exhaustVfx.shape;
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.angle = 18f;
+                shape.radius = 0.06f;
+                shape.rotation = new Vector3(0f, 180f, 0f);
+            }
+
+            if (_speedLinesVfx == null)
+            {
+                var slGo = new GameObject("SpeedLinesVFX");
+                slGo.transform.SetParent(transform, false);
+                slGo.transform.localPosition = new Vector3(0f, 1.5f, 14f);
+                _speedLinesVfx = slGo.AddComponent<ParticleSystem>();
+                var main = _speedLinesVfx.main;
+                main.startLifetime = 0.35f;
+                main.startSpeed = 26f;
+                main.startSize = 0.09f;
+                main.startColor = new Color(0.95f, 0.98f, 1f, 0.45f);
+                var emission = _speedLinesVfx.emission;
+                emission.rateOverTime = 12f;
+                var shape = _speedLinesVfx.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(8f, 4f, 0.5f);
+                shape.rotation = new Vector3(0f, 180f, 0f);
+                var renderer = slGo.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode = ParticleSystemRenderMode.Stretch;
+                renderer.lengthScale = 6f;
+            }
         }
 
         public void ResetPlayer(Vector3 startPosition)
@@ -177,17 +226,10 @@ namespace Workaholic.Dream
             CurrentSpeed = startSpeed;
             _velocity = Vector3.zero;
             _currentTilt = 0f;
-            IsSliding = false;
             IsNitroActive = false;
             HasShield = false;
             IsMagnetActive = false;
             IsDead = false;
-
-            if (_characterController != null)
-            {
-                _characterController.height = _originalControllerHeight;
-                _characterController.center = _originalControllerCenter;
-            }
 
             if (shieldVfx != null) shieldVfx.SetActive(false);
             if (nitroVfx != null) nitroVfx.SetActive(false);
@@ -207,7 +249,6 @@ namespace Workaholic.Dream
             HandleInput();
             UpdateSpeed();
             UpdateTimers();
-            UpdateSlide();
             ApplyMovement();
             UpdateVisuals();
             UpdateAudio();
@@ -217,8 +258,6 @@ namespace Workaholic.Dream
         {
             bool moveLeft = false;
             bool moveRight = false;
-            bool jump = false;
-            bool slide = false;
 
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
@@ -226,11 +265,9 @@ namespace Workaholic.Dream
             {
                 if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame) moveLeft = true;
                 if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) moveRight = true;
-                if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame) jump = true;
-                if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) slide = true;
             }
 
-            // Touch / Mouse Swipe
+            // Touch / Mouse Swipe (Horizontal only)
             var touch = Touchscreen.current;
             if (touch != null && touch.primaryTouch.press.isPressed)
             {
@@ -243,25 +280,16 @@ namespace Workaholic.Dream
                 else
                 {
                     Vector2 delta = currentPos - _touchStartPos;
-                    if (delta.magnitude > MIN_SWIPE_DISTANCE)
+                    if (Mathf.Abs(delta.x) > MIN_SWIPE_DISTANCE && Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
                     {
-                        if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
-                        {
-                            if (delta.x > 0) moveRight = true;
-                            else moveLeft = true;
-                        }
-                        else
-                        {
-                            if (delta.y > 0) jump = true;
-                            else slide = true;
-                        }
-                        _touchStartPos = currentPos; // Reset after detecting swipe
+                        if (delta.x > 0) moveRight = true;
+                        else moveLeft = true;
+                        _touchStartPos = currentPos;
                     }
                 }
             }
             else
             {
-                // Mouse Drag as fallback for testing in Editor
                 var mouse = Mouse.current;
                 if (mouse != null)
                 {
@@ -274,18 +302,10 @@ namespace Workaholic.Dream
                     {
                         Vector2 currentPos = mouse.position.ReadValue();
                         Vector2 delta = currentPos - _touchStartPos;
-                        if (delta.magnitude > MIN_SWIPE_DISTANCE)
+                        if (Mathf.Abs(delta.x) > MIN_SWIPE_DISTANCE && Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
                         {
-                            if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
-                            {
-                                if (delta.x > 0) moveRight = true;
-                                else moveLeft = true;
-                            }
-                            else
-                            {
-                                if (delta.y > 0) jump = true;
-                                else slide = true;
-                            }
+                            if (delta.x > 0) moveRight = true;
+                            else moveLeft = true;
                             _touchStartPos = currentPos;
                         }
                     }
@@ -302,39 +322,10 @@ namespace Workaholic.Dream
 #else
             if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) moveLeft = true;
             if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) moveRight = true;
-            if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Space)) jump = true;
-            if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)) slide = true;
 #endif
 
             if (moveLeft) ChangeLane(-1);
             if (moveRight) ChangeLane(1);
-            if (jump) _jumpBufferTimer = 0.12f;
-            if (slide) Slide();
-
-            if (_characterController.isGrounded)
-            {
-                if (!_wasGrounded && _velocity.y < -4f)
-                {
-                    _landingSquash = 0.84f;
-                }
-                _coyoteTimer = 0.08f;
-            }
-            else
-            {
-                _coyoteTimer = Mathf.Max(0f, _coyoteTimer - Time.deltaTime);
-            }
-            _wasGrounded = _characterController.isGrounded;
-
-            if (_jumpBufferTimer > 0f)
-            {
-                _jumpBufferTimer -= Time.deltaTime;
-                if (_coyoteTimer > 0f)
-                {
-                    Jump();
-                    _jumpBufferTimer = 0f;
-                    _coyoteTimer = 0f;
-                }
-            }
         }
 
         public void ChangeLane(int direction)
@@ -344,50 +335,6 @@ namespace Workaholic.Dream
             {
                 CurrentLane = targetLane;
                 _targetX = (CurrentLane - 1) * laneOffset;
-            }
-        }
-
-        private void Jump()
-        {
-            if (IsSliding)
-            {
-                IsSliding = false;
-                _characterController.height = _originalControllerHeight;
-                _characterController.center = _originalControllerCenter;
-            }
-            _velocity.y = jumpForce;
-            PlaySfx(jumpSound);
-        }
-
-        private void Slide()
-        {
-            if (!_characterController.isGrounded)
-            {
-                // Fast fall down
-                _velocity.y = Mathf.Min(_velocity.y, gravity * fastFallMultiplier * 0.5f);
-            }
-
-            if (!IsSliding)
-            {
-                IsSliding = true;
-                _slideTimer = slideDuration;
-                _characterController.height = _originalControllerHeight * 0.45f;
-                _characterController.center = new Vector3(_originalControllerCenter.x, _originalControllerCenter.y * 0.45f, _originalControllerCenter.z);
-                PlaySfx(slideSound);
-            }
-        }
-
-        private void UpdateSlide()
-        {
-            if (IsSliding)
-            {
-                _slideTimer -= Time.deltaTime;
-                if (_slideTimer <= 0f)
-                {
-                    IsSliding = false;
-                    _characterController.height = _originalControllerHeight;
-                    _characterController.center = _originalControllerCenter;
-                }
             }
         }
 
@@ -463,29 +410,20 @@ namespace Workaholic.Dream
         {
             if (bikeVisual != null)
             {
-                // Tilt bike when turning
-                float pitch = 0f;
-                if (IsSliding)
-                {
-                    pitch = 20f; // Tilt down forward when sliding
-                }
-                else if (!_characterController.isGrounded)
-                {
-                    pitch = (_velocity.y > 0) ? -12f : 10f; // Pitch up when ascending, down when descending
-                }
+                bikeVisual.localRotation = Quaternion.Euler(0f, 0f, _currentTilt);
+            }
 
-                bikeVisual.localRotation = Quaternion.Euler(pitch, 0f, _currentTilt);
-                _landingSquash = Mathf.Lerp(_landingSquash, 1f, 14f * Time.deltaTime);
-                bikeVisual.localScale = new Vector3(1f + (1f - _landingSquash) * 0.35f, _landingSquash, 1f);
+            if (HasShield && shieldVfx != null && shieldVfx.activeSelf)
+            {
+                float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.04f;
+                shieldVfx.transform.localScale = new Vector3(1.9f * pulse, 1.9f * pulse, 2.6f * pulse);
+            }
 
-                // Lower rider visual during slide
-                if (riderVisual != null)
-                {
-                    float targetRiderY = IsSliding ? -0.35f : 0f;
-                    Vector3 riderPos = riderVisual.localPosition;
-                    riderPos.y = Mathf.Lerp(riderPos.y, targetRiderY, 15f * Time.deltaTime);
-                    riderVisual.localPosition = riderPos;
-                }
+            if (_speedLinesVfx != null)
+            {
+                var emission = _speedLinesVfx.emission;
+                float speedNorm = Mathf.Clamp01((CurrentSpeed - startSpeed) / (maxSpeed - startSpeed + 0.01f));
+                emission.rateOverTime = IsNitroActive ? 45f : Mathf.Lerp(6f, 24f, speedNorm);
             }
         }
 
@@ -578,13 +516,6 @@ namespace Workaholic.Dream
                 PlaySfx(crashSound, 0.6f);
                 if (sparkVfx != null) sparkVfx.Play();
                 return;
-            }
-
-            // Case 3: Check if obstacle can be ducked or jumped
-            if (obstacle != null)
-            {
-                if (obstacle.ObstacleType == ObstaclePassType.MustSlide && IsSliding) return; // Ducked safely!
-                if (obstacle.ObstacleType == ObstaclePassType.MustJump && !_characterController.isGrounded && transform.position.y > obstacle.transform.position.y + 0.8f) return; // Jumped safely!
             }
 
             // Otherwise: Player crashes and dies!

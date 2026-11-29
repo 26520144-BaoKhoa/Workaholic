@@ -65,8 +65,33 @@ namespace Workaholic.Dream
             {
                 Instantiate(collectEffectPrefab, transform.position, Quaternion.identity);
             }
+            else
+            {
+                SpawnCollectBurst();
+            }
 
             Destroy(gameObject);
+        }
+
+        private void SpawnCollectBurst()
+        {
+            var burstGo = new GameObject("CoinBurstFX");
+            burstGo.transform.position = transform.position;
+            var ps = burstGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = 0.4f;
+            main.loop = false;
+            main.startLifetime = 0.35f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.24f);
+            main.startColor = new Color(1f, 0.88f, 0.2f, 1f);
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 8) });
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.2f;
+            Destroy(burstGo, 0.6f);
         }
     }
 }

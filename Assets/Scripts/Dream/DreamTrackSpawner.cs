@@ -21,8 +21,11 @@ namespace Workaholic.Dream
         [Header("Obstacle Prefabs")]
         [SerializeField] private GameObject[] bigObstaclePrefabs;    // Bus, Corrugated Truck
         [SerializeField] private GameObject[] mediumObstaclePrefabs; // Vios, Oncoming bikes
-        [SerializeField] private GameObject[] lowObstaclePrefabs;    // Barriers, Plates (Jumpable)
-        [SerializeField] private GameObject[] highObstaclePrefabs;   // Overhead signs/bars (Slideable)
+
+        [Header("Motorbike Rider Prefabs")]
+        [SerializeField] private GameObject[] driverPrefabs;
+        [SerializeField] private GameObject ninjaLeadDriverPrefab;
+        [SerializeField] private GameObject shipperDriverPrefab;
 
         [Header("Collectible Prefabs")]
         [SerializeField] private GameObject coinPrefab;
@@ -43,6 +46,47 @@ namespace Workaholic.Dream
         private readonly Queue<DreamTrackChunk> _activeChunks = new Queue<DreamTrackChunk>();
         private float _nextSpawnZ = 0f;
         private int _chunkCounter = 0;
+        private int _lastOpenLane = 1;
+
+        private void Awake()
+        {
+#if UNITY_EDITOR
+            EnsureRiderPrefabsInEditor();
+#endif
+        }
+
+#if UNITY_EDITOR
+        private void EnsureRiderPrefabsInEditor()
+        {
+            if (ninjaLeadDriverPrefab == null)
+            {
+                ninjaLeadDriverPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/_Project/Assets/Models/Decorations/Driver/Ninja Lead/Ninja Lead.prefab");
+            }
+            if (shipperDriverPrefab == null)
+            {
+                shipperDriverPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/_Project/Assets/Models/Decorations/Driver/Shipper/Shipper.prefab");
+            }
+            if (driverPrefabs == null || driverPrefabs.Length == 0)
+            {
+                var paths = new[]
+                {
+                    "Assets/_Project/Assets/Models/Decorations/Driver/Normal human/Normal human.prefab",
+                    "Assets/_Project/Assets/Models/Decorations/Driver/Full face helmet/Full face helmet.prefab",
+                    "Assets/_Project/Assets/Models/Decorations/Driver/Grandpa/Grandpa.prefab",
+                    "Assets/_Project/Assets/Models/Decorations/Driver/Racing boy/Racing boy.prefab"
+                };
+                var loaded = new List<GameObject>();
+                foreach (var p in paths)
+                {
+                    var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(p);
+                    if (go != null) loaded.Add(go);
+                }
+                driverPrefabs = loaded.ToArray();
+            }
+        }
+#endif
 
         private void Start()
         {
@@ -77,7 +121,7 @@ namespace Workaholic.Dream
                 if (firstChunk != null && playerZ - firstChunk.transform.position.z > despawnDistance)
                 {
                     _activeChunks.Dequeue();
-                    firstChunk.ClearChunk();
+                    firstChunk.ClearChunk(playerZ - 15f);
                 }
             }
         }
@@ -92,6 +136,7 @@ namespace Workaholic.Dream
 
             _nextSpawnZ = 0f;
             _chunkCounter = 0;
+            _lastOpenLane = 1;
 
             for (int i = 0; i < initialChunks; i++)
             {
@@ -139,28 +184,27 @@ namespace Workaholic.Dream
 
         private void SpawnScenery(Transform chunkTransform, DreamTrackChunk chunk)
         {
-            // Left sidewalk (X = -4.5 to -8.0)
+            // Sidewalk prefab is already authored centered at X=0 matching Street.prefab
+            if (sidewalkPrefab != null)
+            {
+                GameObject sidewalk = Instantiate(sidewalkPrefab, chunkTransform);
+                sidewalk.transform.localPosition = Vector3.zero;
+                sidewalk.transform.localRotation = Quaternion.identity;
+                chunk.RegisterSpawnedObject(sidewalk);
+            }
+
+            // Left sidewalk props & houses
             SpawnSideScenery(chunkTransform, chunk, -1);
 
-            // Right sidewalk (X = 4.5 to 8.0)
+            // Right sidewalk props & houses
             SpawnSideScenery(chunkTransform, chunk, 1);
         }
 
         private void SpawnSideScenery(Transform chunkTransform, DreamTrackChunk chunk, int sideSign)
         {
-            float sideX = sideSign * 5.8f;
-            float houseX = sideSign * 8.5f;
+            float houseX = sideSign * 10.5f;
 
-            // Sidewalk tile
-            if (sidewalkPrefab != null)
-            {
-                GameObject sidewalk = Instantiate(sidewalkPrefab, chunkTransform);
-                sidewalk.transform.localPosition = new Vector3(sideX, 0f, chunkLength * 0.5f);
-                if (sideSign < 0) sidewalk.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                chunk.RegisterSpawnedObject(sidewalk);
-            }
-
-            // Building / Houses along the chunk
+            // Building / Houses along the chunk (facing inward toward the road)
             if (buildingPrefabs != null && buildingPrefabs.Length > 0)
             {
                 for (float z = 6f; z < chunkLength; z += 12f)
@@ -169,7 +213,7 @@ namespace Workaholic.Dream
                     if (prefab != null)
                     {
                         GameObject house = Instantiate(prefab, chunkTransform);
-                        float rotY = (sideSign > 0) ? -90f : 90f;
+                        float rotY = (sideSign > 0) ? 0f : 180f;
                         house.transform.localPosition = new Vector3(houseX, 0f, z);
                         house.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
                         chunk.RegisterSpawnedObject(house);
@@ -177,20 +221,23 @@ namespace Workaholic.Dream
                 }
             }
 
-            // Sidewalk Props: Trees, electrical boxes, trash bins
+            // Sidewalk Props: Trees, electrical boxes, trash bins (skip any Flag if present in old scene data)
             if (propPrefabs != null && propPrefabs.Length > 0)
             {
                 for (float z = 3f; z < chunkLength; z += 8f)
                 {
-                    if (Random.value < 0.6f)
+                    if (Random.value < 0.55f)
                     {
                         GameObject propPrefab = propPrefabs[Random.Range(0, propPrefabs.Length)];
-                        if (propPrefab != null)
+                        if (propPrefab != null && !propPrefab.name.ToLowerInvariant().Contains("flag"))
                         {
                             GameObject prop = Instantiate(propPrefab, chunkTransform);
-                            float propX = sideSign * Random.Range(5.2f, 6.4f);
+                            float propX = sideSign * Random.Range(5.4f, 6.2f);
+                            float propRotY = propPrefab.name.ToLowerInvariant().Contains("tree")
+                                ? Random.Range(0f, 360f)
+                                : (sideSign > 0 ? 0f : 180f);
                             prop.transform.localPosition = new Vector3(propX, 0f, z);
-                            prop.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                            prop.transform.localRotation = Quaternion.Euler(0f, propRotY, 0f);
                             chunk.RegisterSpawnedObject(prop);
                         }
                     }
@@ -200,39 +247,41 @@ namespace Workaholic.Dream
 
         private void SpawnTrackContent(Transform chunkTransform, DreamTrackChunk chunk)
         {
-            // Divide chunk into 2 sections (z = 8 and z = 22) to place obstacles and items
-            float[] zSections = { chunkLength * 0.25f, chunkLength * 0.65f };
+            // Divide chunk into 2 well-spaced sections (18m apart)
+            float[] zSections = { chunkLength * 0.25f, chunkLength * 0.75f };
 
             foreach (float zPos in zSections)
             {
                 // CRUCIAL SUBWAY SURFERS RULE:
-                // We have 3 lanes: 0 (Left), 1 (Middle), 2 (Right).
-                // At least ONE lane MUST always remain completely open/clear!
-                // Max 2 lanes can have obstacles.
-
-                int openLane = Random.Range(0, 3); // Guaranteed safe lane
+                // Shift safe lane by at most 1 lane per section so player is never trapped.
+                int openLane = Mathf.Clamp(_lastOpenLane + Random.Range(-1, 2), 0, 2);
                 bool spawnedAnyObstacle = false;
 
-                // Ramp obstacle chance gently with distance (0.55 -> 0.85)
+                // Ramp obstacle chance gently with distance
                 float dist = playerTransform != null ? Mathf.Max(0f, playerTransform.position.z) : 0f;
                 float effectiveObstacleChance = Mathf.Lerp(obstacleChance, Mathf.Min(0.88f, obstacleChance + 0.22f), Mathf.Clamp01(dist / 1500f));
 
                 if (Random.value < effectiveObstacleChance)
                 {
+                    // Decide which non-open lanes get an obstacle
+                    List<int> candidateLanes = new List<int>(2);
                     for (int lane = 0; lane < 3; lane++)
                     {
-                        if (lane == openLane) continue; // Keep open!
+                        if (lane != openLane && Random.value < 0.72f)
+                            candidateLanes.Add(lane);
+                    }
 
-                        // Decide whether to place obstacle in this lane
-                        if (Random.value < 0.72f)
-                        {
-                            SpawnObstacleAt(chunkTransform, chunk, lane, zPos);
-                            spawnedAnyObstacle = true;
-                        }
+                    // Prevent 2 cars/buses from spawning side-by-side in the same section
+                    bool spawnedCarOrBusInSection = false;
+                    foreach (int lane in candidateLanes)
+                    {
+                        bool spawnedWide = SpawnObstacleAt(chunkTransform, chunk, lane, zPos, allowCarOrBus: !spawnedCarOrBusInSection);
+                        if (spawnedWide) spawnedCarOrBusInSection = true;
+                        spawnedAnyObstacle = true;
                     }
                 }
 
-                // Spawn Coins in the open lane or over jumpable obstacles
+                // Spawn Coins in the open lane
                 if (Random.value < coinRowChance)
                 {
                     SpawnCoinsInLane(chunkTransform, chunk, openLane, zPos);
@@ -241,94 +290,132 @@ namespace Workaholic.Dream
                 // Occasionally spawn a Power-up in the open lane
                 if (Random.value < (spawnedAnyObstacle ? powerUpChance * 0.65f : powerUpChance))
                 {
-                    SpawnPowerUpAt(chunkTransform, chunk, openLane, zPos + 5f);
+                    SpawnPowerUpAt(chunkTransform, chunk, openLane, zPos + 4.5f);
                 }
+
+                _lastOpenLane = openLane;
             }
         }
 
-        private void SpawnObstacleAt(Transform chunkTransform, DreamTrackChunk chunk, int lane, float zPos)
+        private bool SpawnObstacleAt(Transform chunkTransform, DreamTrackChunk chunk, int lane, float zPos, bool allowCarOrBus)
         {
             float laneX = (lane - 1) * laneOffset;
 
-            // Randomly choose obstacle type:
-            // 40% Big (Bus/Truck), 30% Medium (Car/Bike), 18% Low (Jumpable), 12% High (Slideable)
-            float roll = Random.value;
             GameObject obstaclePrefab = null;
-            ObstaclePassType passType = ObstaclePassType.MustDodge;
-            float oncomingSpeed = 0f;
+            bool isCarOrBus = false;
 
-            if (roll < 0.40f && bigObstaclePrefabs != null && bigObstaclePrefabs.Length > 0)
+            // Collect bike-only prefabs from mediumObstaclePrefabs so we can avoid 2 cars/buses side-by-side
+            List<GameObject> bikePrefabs = new List<GameObject>();
+            List<GameObject> carPrefabs = new List<GameObject>();
+            if (mediumObstaclePrefabs != null)
             {
-                obstaclePrefab = bigObstaclePrefabs[Random.Range(0, bigObstaclePrefabs.Length)];
-                passType = ObstaclePassType.MustDodge;
+                foreach (var p in mediumObstaclePrefabs)
+                {
+                    if (p == null) continue;
+                    string n = p.name.ToLowerInvariant();
+                    if (n.Contains("vios") || n.Contains("car") || n.Contains("bus") || n.Contains("truck"))
+                        carPrefabs.Add(p);
+                    else
+                        bikePrefabs.Add(p);
+                }
             }
-            else if (roll < 0.70f && mediumObstaclePrefabs != null && mediumObstaclePrefabs.Length > 0)
+
+            if (allowCarOrBus)
             {
-                obstaclePrefab = mediumObstaclePrefabs[Random.Range(0, mediumObstaclePrefabs.Length)];
-                passType = ObstaclePassType.MustDodge;
-                if (Random.value < 0.45f) oncomingSpeed = Random.Range(4.5f, 8.5f);
+                float roll = Random.value;
+                if (roll < 0.42f && bigObstaclePrefabs != null && bigObstaclePrefabs.Length > 0)
+                {
+                    obstaclePrefab = bigObstaclePrefabs[Random.Range(0, bigObstaclePrefabs.Length)];
+                    isCarOrBus = true;
+                }
+                else if (roll < 0.65f && carPrefabs.Count > 0)
+                {
+                    obstaclePrefab = carPrefabs[Random.Range(0, carPrefabs.Count)];
+                    isCarOrBus = true;
+                }
+                else if (bikePrefabs.Count > 0)
+                {
+                    obstaclePrefab = bikePrefabs[Random.Range(0, bikePrefabs.Count)];
+                }
+                else if (mediumObstaclePrefabs != null && mediumObstaclePrefabs.Length > 0)
+                {
+                    obstaclePrefab = mediumObstaclePrefabs[Random.Range(0, mediumObstaclePrefabs.Length)];
+                }
             }
-            else if (roll < 0.88f && lowObstaclePrefabs != null && lowObstaclePrefabs.Length > 0)
+            else
             {
-                obstaclePrefab = lowObstaclePrefabs[Random.Range(0, lowObstaclePrefabs.Length)];
-                passType = ObstaclePassType.MustJump;
-            }
-            else if (highObstaclePrefabs != null && highObstaclePrefabs.Length > 0)
-            {
-                obstaclePrefab = highObstaclePrefabs[Random.Range(0, highObstaclePrefabs.Length)];
-                passType = ObstaclePassType.MustSlide;
-            }
-            else if (lowObstaclePrefabs != null && lowObstaclePrefabs.Length > 0)
-            {
-                obstaclePrefab = lowObstaclePrefabs[Random.Range(0, lowObstaclePrefabs.Length)];
-                passType = ObstaclePassType.MustJump;
+                // Second obstacle in the same section: prefer a motorbike instead of another car/bus
+                if (bikePrefabs.Count > 0)
+                {
+                    obstaclePrefab = bikePrefabs[Random.Range(0, bikePrefabs.Count)];
+                }
+                else if (mediumObstaclePrefabs != null && mediumObstaclePrefabs.Length > 0)
+                {
+                    obstaclePrefab = mediumObstaclePrefabs[Random.Range(0, mediumObstaclePrefabs.Length)];
+                }
             }
 
             if (obstaclePrefab != null)
             {
                 GameObject obs = Instantiate(obstaclePrefab, chunkTransform);
-                float spawnY = (passType == ObstaclePassType.MustSlide) ? 1.35f : 0f;
-                obs.transform.localPosition = new Vector3(laneX, spawnY, zPos);
-                obs.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // Facing player
+                obs.transform.localPosition = new Vector3(laneX, 0f, zPos);
+                // All vehicles face forward (+Z) and drive slower than the player
+                obs.transform.localRotation = Quaternion.identity;
+
+                // Attach human rider if this obstacle is a motorbike
+                AttachRiderIfMotorbike(obs, obstaclePrefab.name);
+
+                // All vehicles move forward (+Z) slower than player (player starts at 14, max 30)
+                float vehicleForwardSpeed = isCarOrBus ? Random.Range(4.0f, 6.5f) : Random.Range(5.5f, 8.5f);
 
                 // Ensure Obstacle component is attached & configured
                 var dreamObs = obs.GetComponent<DreamObstacle>();
                 if (dreamObs == null) dreamObs = obs.AddComponent<DreamObstacle>();
-                dreamObs.Configure(passType, oncomingSpeed);
+                dreamObs.Configure(ObstaclePassType.MustDodge, vehicleForwardSpeed);
 
                 // Ensure proper collider is present
                 var col = obs.GetComponentInChildren<Collider>();
                 if (col == null)
                 {
                     var box = obs.AddComponent<BoxCollider>();
-                    if (passType == ObstaclePassType.MustJump)
-                    {
-                        box.size = new Vector3(2.1f, 0.85f, 1.0f);
-                        box.center = new Vector3(0f, 0.425f, 0f);
-                    }
-                    else if (passType == ObstaclePassType.MustSlide)
-                    {
-                        box.size = new Vector3(2.3f, 1.2f, 1.2f);
-                        box.center = new Vector3(0f, 0.6f, 0f);
-                    }
-                    else
-                    {
-                        box.size = new Vector3(2.2f, 2.5f, 4f);
-                        box.center = new Vector3(0f, 1.25f, 0f);
-                    }
-                }
-                else if (passType == ObstaclePassType.MustSlide)
-                {
-                    col.isTrigger = true;
+                    box.size = new Vector3(2.2f, 2.5f, 4f);
+                    box.center = new Vector3(0f, 1.25f, 0f);
                 }
 
                 chunk.RegisterSpawnedObject(obs);
+            }
 
-                // If obstacle is jumpable, spawn an arc of coins over it!
-                if (passType == ObstaclePassType.MustJump && coinPrefab != null)
-                {
-                    SpawnCoinJumpArc(chunkTransform, chunk, laneX, zPos);
-                }
+            return isCarOrBus;
+        }
+
+        private void AttachRiderIfMotorbike(GameObject bikeGo, string prefabName)
+        {
+            string lower = prefabName.ToLowerInvariant();
+            bool isBike = lower.Contains("wave") || lower.Contains("lead") || lower.Contains("shipper") || lower.Contains("dream") || lower.Contains("bike");
+            if (!isBike) return;
+
+            GameObject riderPrefab = null;
+            if (lower.Contains("lead") && ninjaLeadDriverPrefab != null)
+            {
+                riderPrefab = ninjaLeadDriverPrefab;
+            }
+            else if (lower.Contains("shipper") && shipperDriverPrefab != null)
+            {
+                riderPrefab = shipperDriverPrefab;
+            }
+            else if (driverPrefabs != null && driverPrefabs.Length > 0)
+            {
+                riderPrefab = driverPrefabs[Random.Range(0, driverPrefabs.Length)];
+            }
+
+            if (riderPrefab == null) return;
+
+            GameObject rider = Instantiate(riderPrefab, bikeGo.transform);
+            rider.transform.localPosition = Vector3.zero;
+            rider.transform.localRotation = Quaternion.identity;
+            foreach (var col in rider.GetComponentsInChildren<Collider>())
+            {
+                col.enabled = false;
             }
         }
 
