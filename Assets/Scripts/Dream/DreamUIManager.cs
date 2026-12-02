@@ -21,12 +21,22 @@ namespace Workaholic.Dream
         [SerializeField] private TMP_Text speedText;
         [SerializeField] private TMP_Text multiplierText;
         [SerializeField] private TMP_Text bannerText;
-        [SerializeField] private Button pauseButton;
+        [SerializeField] private UnityEngine.UI.Button pauseButton;
         [SerializeField] private GameObject shieldBadge;
         [SerializeField] private GameObject nitroBadge;
         [SerializeField] private GameObject magnetBadge;
-        [SerializeField] private Image nitroFillBar;
-        [SerializeField] private Image magnetFillBar;
+        [SerializeField] private UnityEngine.UI.Image nitroFillBar;
+        [SerializeField] private UnityEngine.UI.Image magnetFillBar;
+
+        [Header("Subway HUD Extras")]
+        [SerializeField] private GameObject bannerContainer;
+        [SerializeField] private UnityEngine.UI.Image bannerBorder;
+        [SerializeField] private RectTransform coinIconTransform;
+        [SerializeField] private RectTransform multiplierBadgeTransform;
+        [SerializeField] private TMP_Text nitroTimerText;
+        [SerializeField] private TMP_Text magnetTimerText;
+        [SerializeField] private UnityEngine.UI.Image speedFillBar;
+        [SerializeField] private TMP_Text bestScoreText;
 
         [Header("Start Screen Elements")]
         [SerializeField] private Button startButton;
@@ -77,7 +87,14 @@ namespace Workaholic.Dream
         private float _magnetMaxDuration = 8f;
         private float _nitroCurrentTimer = 0f;
         private float _magnetCurrentTimer = 0f;
+        private float _coinPopTimer = 0f;
+        private int _lastCoins = -1;
+        private int _previousHighScore = 0;
+        private bool _announcedNewHighScore = false;
         private Coroutine _bannerCoroutine;
+
+        private static readonly Color SpeedNormalColor = Color.white;
+        private static readonly Color SpeedNitroColor = new Color(1f, 0.58f, 0.14f);
 
         private void Awake()
         {
@@ -119,13 +136,15 @@ namespace Workaholic.Dream
                 gm.OnScoreUpdated += UpdateScore;
                 gm.OnCoinUpdated += UpdateCoins;
                 gm.OnMilestoneReached += OnMilestoneReached;
+                _previousHighScore = gm.HighScore;
                 RefreshStartStats();
             }
 
             if (shieldBadge != null) shieldBadge.SetActive(false);
             if (nitroBadge != null) nitroBadge.SetActive(false);
             if (magnetBadge != null) magnetBadge.SetActive(false);
-            if (bannerText != null) bannerText.gameObject.SetActive(false);
+            if (bannerContainer != null) bannerContainer.SetActive(false);
+            else if (bannerText != null) bannerText.gameObject.SetActive(false);
             if (shopScreen != null) shopScreen.SetActive(false);
             if (settingsScreen != null) settingsScreen.SetActive(false);
             if (pauseScreen != null) pauseScreen.SetActive(false);
@@ -142,24 +161,65 @@ namespace Workaholic.Dream
 
         private void Update()
         {
-            if (_nitroCurrentTimer > 0)
-            {
-                _nitroCurrentTimer -= Time.deltaTime;
-                if (nitroFillBar != null) nitroFillBar.fillAmount = Mathf.Clamp01(_nitroCurrentTimer / _nitroMaxDuration);
-                if (_nitroCurrentTimer <= 0 && nitroBadge != null) nitroBadge.SetActive(false);
-            }
+            UpdatePowerUpBadge(ref _nitroCurrentTimer, _nitroMaxDuration, nitroBadge, nitroFillBar, nitroTimerText);
+            UpdatePowerUpBadge(ref _magnetCurrentTimer, _magnetMaxDuration, magnetBadge, magnetFillBar, magnetTimerText);
 
-            if (_magnetCurrentTimer > 0)
+            if (_coinPopTimer > 0f)
             {
-                _magnetCurrentTimer -= Time.deltaTime;
-                if (magnetFillBar != null) magnetFillBar.fillAmount = Mathf.Clamp01(_magnetCurrentTimer / _magnetMaxDuration);
-                if (_magnetCurrentTimer <= 0 && magnetBadge != null) magnetBadge.SetActive(false);
+                _coinPopTimer = Mathf.Max(0f, _coinPopTimer - Time.unscaledDeltaTime * 5f);
+                float popScale = 1f + 0.24f * Mathf.Sin(_coinPopTimer * Mathf.PI);
+                if (coinIconTransform != null) coinIconTransform.localScale = Vector3.one * popScale;
+                if (coinText != null) coinText.rectTransform.localScale = Vector3.one * (1f + 0.12f * Mathf.Sin(_coinPopTimer * Mathf.PI));
+            }
+            else
+            {
+                if (coinIconTransform != null && coinIconTransform.localScale != Vector3.one) coinIconTransform.localScale = Vector3.one;
+                if (coinText != null && coinText.rectTransform.localScale != Vector3.one) coinText.rectTransform.localScale = Vector3.one;
             }
 
             if (_player != null)
             {
                 if (shieldBadge != null) shieldBadge.SetActive(_player.HasShield);
-                if (speedText != null) speedText.text = $"{Mathf.RoundToInt(_player.CurrentSpeed * 3.6f)} km/h";
+                float displaySpeed = _player.IsNitroActive ? _player.CurrentSpeed * 1.7f : _player.CurrentSpeed;
+                float kmh = displaySpeed * 3.6f;
+                if (speedText != null)
+                {
+                    speedText.text = $"{Mathf.RoundToInt(kmh)} km/h";
+                    speedText.color = _player.IsNitroActive ? SpeedNitroColor : SpeedNormalColor;
+                }
+                if (speedFillBar != null)
+                {
+                    speedFillBar.fillAmount = Mathf.Clamp01(kmh / 160f);
+                    speedFillBar.color = _player.IsNitroActive ? SpeedNitroColor : new Color(0.15f, 0.78f, 1f);
+                }
+            }
+        }
+
+        private static void UpdatePowerUpBadge(ref float timer, float maxDuration, GameObject badge, UnityEngine.UI.Image fillBar, TMP_Text timerText)
+        {
+            if (timer <= 0f) return;
+
+            timer -= Time.deltaTime;
+            float ratio = maxDuration > 0f ? Mathf.Clamp01(timer / maxDuration) : 0f;
+            if (fillBar != null) fillBar.fillAmount = ratio;
+            if (timerText != null) timerText.text = $"{Mathf.Max(0f, timer):0.0}s";
+
+            if (badge != null)
+            {
+                if (timer <= 0f)
+                {
+                    badge.transform.localScale = Vector3.one;
+                    badge.SetActive(false);
+                }
+                else if (timer < 2.0f)
+                {
+                    float pulse = 1f + 0.08f * Mathf.Sin(Time.unscaledTime * 16f);
+                    badge.transform.localScale = Vector3.one * pulse;
+                }
+                else if (badge.transform.localScale != Vector3.one)
+                {
+                    badge.transform.localScale = Vector3.one;
+                }
             }
         }
 
@@ -171,9 +231,24 @@ namespace Workaholic.Dream
             if (gameOverScreen != null) gameOverScreen.SetActive(state == GameState.GameOver);
 
             if (state == GameState.StartScreen) RefreshStartStats();
-            if (state == GameState.Playing && multiplierText != null && DreamGameManager.Instance != null)
+            if (state == GameState.Playing && DreamGameManager.Instance != null)
             {
-                multiplierText.text = $"x{DreamGameManager.Instance.GetScoreMultiplier()}";
+                var gm = DreamGameManager.Instance;
+                _previousHighScore = gm.HighScore;
+                _announcedNewHighScore = false;
+                _lastCoins = gm.CoinsCollected;
+
+                if (multiplierText != null)
+                {
+                    multiplierText.text = $"x{gm.GetScoreMultiplier()}";
+                }
+                if (bestScoreText != null)
+                {
+                    bestScoreText.gameObject.SetActive(gm.HighScore > 0);
+                    bestScoreText.text = $"KỶ LỤC {gm.HighScore:N0} m";
+                }
+                UpdateScore(gm.CurrentScore);
+                UpdateCoins(gm.CoinsCollected);
             }
         }
 
@@ -187,12 +262,22 @@ namespace Workaholic.Dream
 
         public void UpdateScore(int score)
         {
-            if (scoreText != null) scoreText.text = $"{score} m";
+            if (scoreText != null) scoreText.text = $"{score:N0} m";
+            if (!_announcedNewHighScore && _previousHighScore > 0 && score > _previousHighScore)
+            {
+                _announcedNewHighScore = true;
+                ShowBanner("KỶ LỤC MỚI! 🏆", new Color(1f, 0.86f, 0.18f));
+            }
         }
 
         public void UpdateCoins(int coins)
         {
-            if (coinText != null) coinText.text = coins.ToString();
+            if (coinText != null) coinText.text = coins.ToString("N0");
+            if (_lastCoins >= 0 && coins > _lastCoins)
+            {
+                _coinPopTimer = 1f;
+            }
+            _lastCoins = coins;
         }
 
         public void OnPowerUpActivated(string powerUpName, float duration)
@@ -201,6 +286,8 @@ namespace Workaholic.Dream
             {
                 _magnetMaxDuration = duration;
                 _magnetCurrentTimer = duration;
+                if (magnetFillBar != null) magnetFillBar.fillAmount = 1f;
+                if (magnetTimerText != null) SetTimerText(magnetTimerText, duration);
                 if (magnetBadge != null) magnetBadge.SetActive(true);
                 ShowBanner("NAM CHÂM HÚT XU!", new Color(1f, 0.85f, 0.2f));
             }
@@ -208,14 +295,21 @@ namespace Workaholic.Dream
             {
                 _nitroMaxDuration = duration;
                 _nitroCurrentTimer = duration;
+                if (nitroFillBar != null) nitroFillBar.fillAmount = 1f;
+                if (nitroTimerText != null) SetTimerText(nitroTimerText, duration);
                 if (nitroBadge != null) nitroBadge.SetActive(true);
-                ShowBanner("NITRO TĂNG TỐC!", new Color(1f, 0.45f, 0.15f));
+                ShowBanner("NITRO TĂNG TỐC!", new Color(1f, 0.48f, 0.14f));
             }
             else if (powerUpName == "Shield")
             {
                 if (shieldBadge != null) shieldBadge.SetActive(true);
                 ShowBanner("KHIÊN BẢO VỆ!", new Color(0.25f, 0.88f, 1f));
             }
+        }
+
+        private static void SetTimerText(TMP_Text txt, float duration)
+        {
+            txt.text = $"{duration:0.0}s";
         }
 
         private void OnMilestoneReached(int meters)
@@ -232,10 +326,13 @@ namespace Workaholic.Dream
 
         private IEnumerator AnimateBanner(string message, Color color)
         {
+            GameObject targetGo = bannerContainer != null ? bannerContainer : bannerText.gameObject;
+            targetGo.SetActive(true);
             bannerText.gameObject.SetActive(true);
             bannerText.text = message;
             bannerText.color = color;
-            Transform t = bannerText.transform;
+            if (bannerBorder != null) bannerBorder.color = color;
+            Transform t = targetGo.transform;
 
             // OutBack pop-in (unscaled)
             for (float elapsed = 0f; elapsed < 0.25f; elapsed += Time.unscaledDeltaTime)
@@ -247,7 +344,7 @@ namespace Workaholic.Dream
             }
             t.localScale = Vector3.one;
 
-            yield return new WaitForSecondsRealtime(1.0f);
+            yield return new WaitForSecondsRealtime(1.1f);
 
             // Fade/scale out
             for (float elapsed = 0f; elapsed < 0.2f; elapsed += Time.unscaledDeltaTime)
@@ -257,7 +354,7 @@ namespace Workaholic.Dream
                 yield return null;
             }
             t.localScale = Vector3.one;
-            bannerText.gameObject.SetActive(false);
+            targetGo.SetActive(false);
         }
 
         public void ShowGameOver(int score, int coins, int highScore)

@@ -330,37 +330,164 @@ namespace Workaholic.Editor
             canvasGo.AddComponent<GraphicRaycaster>();
             var uiMgr = canvasGo.AddComponent<DreamUIManager>();
 
-            var fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Project/Assets/Fonts/Kanit-Black SDF.asset");
-            Sprite whiteSprite = CreateWhiteSprite();
+            var fontAsset = LoadOrCreateHudFont(out Material hudOutlineMat);
+            Sprite whiteSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/White1px.asset");
+            if (whiteSprite == null) whiteSprite = CreateWhiteSprite();
 
-            // ================= 1. HUD SCREEN =================
+            Sprite roundedSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/UI/Rounded40px.png");
+            if (roundedSprite == null) roundedSprite = whiteSprite;
+            Sprite coinSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/UI/coin.png");
+            Sprite crownSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/UI/crown icon.png");
+            Sprite shieldSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/UI/shield 2d icon.png");
+            Sprite nitroSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/UI/Utilities/Head start.png");
+            Sprite magnetSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/Power ups icon/Magnet icon.png");
+            Sprite boltSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Assets/Material and Texture/UI/power up icon.png");
+
+            // Subway Surfers HUD palette tokens
+            Color navyPanel = new Color(0.07f, 0.11f, 0.22f, 0.94f);
+            Color navyRim = new Color(0.03f, 0.06f, 0.13f, 0.96f);
+            Color glossColor = new Color(1f, 1f, 1f, 0.14f);
+            Color cyanPrimary = new Color(0.11f, 0.69f, 1.00f, 1f);
+            Color cyanShadow = new Color(0.05f, 0.36f, 0.68f, 1f);
+            Color goldAccent = new Color(1.00f, 0.82f, 0.14f, 1f);
+            Color goldShadow = new Color(0.84f, 0.45f, 0.04f, 1f);
+
+            // ================= 1. HUD SCREEN (SUBWAY SURFERS STYLE) =================
             var hudGo = CreateUIElement("HUD", canvasGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Transform hudT = hudGo.transform;
 
-            var scoreGo = CreateText("ScoreText", hudT, "0 m", 52, TextAlignmentOptions.TopLeft, fontAsset);
-            SetRect(scoreGo.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(45f, -55f), new Vector2(400f, 70f));
+            // 1A. Top-Left Pause Button (chunky cyan rounded button with 3D bottom lip)
+            var pauseSlot = CreateUIElement("PauseSlot", hudT, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -42f), new Vector2(104f, 104f));
+            pauseSlot.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
+            var pauseShadow = CreatePanelImage("ShadowLip", pauseSlot.transform, roundedSprite, cyanShadow, 1.8f, false);
+            SetRect(pauseShadow.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, -8f), Vector2.zero);
 
-            var multGo = CreateText("MultiplierText", hudT, "x1", 34, TextAlignmentOptions.TopLeft, fontAsset);
-            multGo.GetComponent<TMP_Text>().color = new Color(0.4f, 1f, 0.55f);
-            SetRect(multGo.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(45f, -118f), new Vector2(180f, 48f));
+            var pauseBtnGo = CreateUIElement("PauseButton", pauseSlot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var pauseBtnImg = pauseBtnGo.AddComponent<UnityEngine.UI.Image>();
+            pauseBtnImg.sprite = roundedSprite;
+            pauseBtnImg.type = UnityEngine.UI.Image.Type.Sliced;
+            pauseBtnImg.pixelsPerUnitMultiplier = 1.8f;
+            pauseBtnImg.color = cyanPrimary;
+            pauseBtnImg.raycastTarget = true;
+            AddUiOutline(pauseBtnGo, navyRim, 3f);
+            var pauseBtn = pauseBtnGo.AddComponent<UnityEngine.UI.Button>();
+            pauseBtn.targetGraphic = pauseBtnImg;
 
-            var coinGo = CreateText("CoinText", hudT, "0", 52, TextAlignmentOptions.TopRight, fontAsset);
-            coinGo.GetComponent<TMP_Text>().color = new Color(1f, 0.85f, 0.2f);
-            SetRect(coinGo.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-145f, -55f), new Vector2(260f, 70f));
+            var pauseGloss = CreatePanelImage("Gloss", pauseBtnGo.transform, roundedSprite, glossColor, 2.4f, false);
+            SetStretchOffsets(pauseGloss.rectTransform, 10f, 54f, 10f, 8f);
 
-            var pauseBtn = CreateButton("PauseButton", hudT, "❚❚", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-65f, -75f), new Vector2(90f, 90f), new Color(0.15f, 0.18f, 0.25f, 0.85f), 36, fontAsset);
+            for (int i = 0; i < 2; i++)
+            {
+                float xPos = i == 0 ? -14f : 14f;
+                var barGo = CreateUIElement($"PauseBar{i}", pauseBtnGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(xPos, 0f), new Vector2(15f, 46f));
+                var barImg = barGo.AddComponent<UnityEngine.UI.Image>();
+                barImg.sprite = roundedSprite;
+                barImg.type = UnityEngine.UI.Image.Type.Sliced;
+                barImg.pixelsPerUnitMultiplier = 4f;
+                barImg.color = Color.white;
+                barImg.raycastTarget = false;
+                AddUiOutline(barGo, navyRim, 2.2f);
+            }
 
-            var speedGo = CreateText("SpeedText", hudT, "50 km/h", 38, TextAlignmentOptions.Center, fontAsset);
-            SetRect(speedGo.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 65f), new Vector2(300f, 50f));
+            // 1B. Top-Right Score Pill + Tilted Multiplier Badge
+            var scorePanel = CreatePillPanel("ScorePanel", hudT, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -42f), new Vector2(416f, 84f), roundedSprite, navyPanel, navyRim, glossColor, 1.6f);
+            scorePanel.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
 
-            var bannerGo = CreateText("BannerText", hudT, "", 56, TextAlignmentOptions.Center, fontAsset);
-            SetRect(bannerGo.GetComponent<RectTransform>(), new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(860f, 100f));
-            bannerGo.SetActive(false);
+            var scoreGo = CreateHudText("ScoreText", scorePanel.transform, "0 m", 46, TextAlignmentOptions.MidlineRight, fontAsset, hudOutlineMat);
+            SetStretchOffsets(scoreGo.GetComponent<RectTransform>(), 108f, 4f, 24f, 4f);
 
-            // Power-up Badges (Left side under multiplier)
-            var shieldBadgeGo = CreateBadge("ShieldBadge", hudT, "KHIÊN", new Vector2(45f, -200f), new Color(0.2f, 0.85f, 1f), whiteSprite, fontAsset, out _);
-            var nitroBadgeGo = CreateBadge("NitroBadge", hudT, "NITRO", new Vector2(45f, -280f), new Color(1f, 0.45f, 0.15f), whiteSprite, fontAsset, out Image nitroFill);
-            var magnetBadgeGo = CreateBadge("MagnetBadge", hudT, "NAM CHÂM", new Vector2(45f, -360f), new Color(1f, 0.85f, 0.2f), whiteSprite, fontAsset, out Image magnetFill);
+            var multBadgeGo = CreateUIElement("MultiplierBadge", scorePanel.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, -2f), new Vector2(108f, 74f));
+            multBadgeGo.transform.localRotation = Quaternion.Euler(0f, 0f, 7f);
+            var multShadow = CreatePanelImage("Shadow", multBadgeGo.transform, roundedSprite, goldShadow, 2.0f, false);
+            SetRect(multShadow.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, -6f), Vector2.zero);
+            var multBody = CreatePanelImage("Body", multBadgeGo.transform, roundedSprite, goldAccent, 2.0f, false);
+            AddUiOutline(multBody.gameObject, navyRim, 3f);
+            var multGloss = CreatePanelImage("Gloss", multBadgeGo.transform, roundedSprite, new Color(1f, 1f, 1f, 0.25f), 2.6f, false);
+            SetStretchOffsets(multGloss.rectTransform, 10f, 38f, 10f, 6f);
+            var multGo = CreateHudText("MultiplierText", multBadgeGo.transform, "x1", 36, TextAlignmentOptions.Center, fontAsset, hudOutlineMat);
+            SetStretchOffsets(multGo.GetComponent<RectTransform>(), 4f, 2f, 4f, 2f);
+
+            // 1C. Top-Right Coin Pill with Overlapping Glossy Coin Icon
+            var coinPanel = CreatePillPanel("CoinPanel", hudT, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -140f), new Vector2(286f, 68f), roundedSprite, navyPanel, navyRim, glossColor, 1.8f);
+            coinPanel.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
+
+            var coinGo = CreateHudText("CoinText", coinPanel.transform, "0", 38, TextAlignmentOptions.MidlineRight, fontAsset, hudOutlineMat);
+            coinGo.GetComponent<TMP_Text>().color = goldAccent;
+            SetStretchOffsets(coinGo.GetComponent<RectTransform>(), 20f, 2f, 82f, 2f);
+
+            var coinIconGo = CreateUIElement("CoinIcon", coinPanel.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-32f, 2f), new Vector2(76f, 76f));
+            var coinIconImg = coinIconGo.AddComponent<UnityEngine.UI.Image>();
+            coinIconImg.sprite = coinSprite != null ? coinSprite : roundedSprite;
+            coinIconImg.color = coinSprite != null ? Color.white : goldAccent;
+            coinIconImg.preserveAspect = true;
+            coinIconImg.raycastTarget = false;
+            AddUiShadow(coinIconGo, navyRim, new Vector2(0f, -4f));
+
+            // 1D. Compact High Score Crown Tag under Coin Pill (shown when HighScore > 0)
+            var bestTag = CreatePillPanel("BestScoreTag", hudT, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -220f), new Vector2(260f, 40f), roundedSprite, new Color(0.06f, 0.10f, 0.20f, 0.78f), navyRim, Color.clear, 2.4f);
+            bestTag.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
+            var crownGo = CreateUIElement("CrownIcon", bestTag.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 1f), new Vector2(26f, 26f));
+            var crownImg = crownGo.AddComponent<UnityEngine.UI.Image>();
+            crownImg.sprite = crownSprite != null ? crownSprite : roundedSprite;
+            crownImg.color = crownSprite != null ? Color.white : goldAccent;
+            crownImg.preserveAspect = true;
+            crownImg.raycastTarget = false;
+            var bestScoreGo = CreateHudText("BestScoreText", bestTag.transform, "KỶ LỤC 0 m", 20, TextAlignmentOptions.MidlineRight, fontAsset, hudOutlineMat);
+            bestScoreGo.GetComponent<TMP_Text>().color = goldAccent;
+            SetStretchOffsets(bestScoreGo.GetComponent<RectTransform>(), 44f, 2f, 14f, 2f);
+
+            // 1E. Left-Side Power-Up Timer Stack (Medallion + Progress Track)
+            var shieldBadgeGo = CreateSubwayPowerUpBadge("ShieldBadge", hudT, "KHIÊN", new Vector2(36f, -176f), new Color(0.18f, 0.86f, 1f), shieldSprite, false, roundedSprite, whiteSprite, navyPanel, navyRim, fontAsset, hudOutlineMat, out _, out _);
+            var nitroBadgeGo = CreateSubwayPowerUpBadge("NitroBadge", hudT, "6.0s", new Vector2(36f, -268f), new Color(1f, 0.45f, 0.12f), nitroSprite, false, roundedSprite, whiteSprite, navyPanel, navyRim, fontAsset, hudOutlineMat, out UnityEngine.UI.Image nitroFill, out TMP_Text nitroTimerTxt);
+            var magnetBadgeGo = CreateSubwayPowerUpBadge("MagnetBadge", hudT, "8.0s", new Vector2(36f, -360f), new Color(0.28f, 0.90f, 0.42f), magnetSprite, true, roundedSprite, whiteSprite, navyPanel, navyRim, fontAsset, hudOutlineMat, out UnityEngine.UI.Image magnetFill, out TMP_Text magnetTimerTxt);
+
+            // 1F. Bottom-Left Speedometer Pill
+            var speedPanel = CreatePillPanel("SpeedPanel", hudT, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 44f), new Vector2(268f, 78f), roundedSprite, navyPanel, navyRim, glossColor, 1.8f);
+            speedPanel.GetComponent<RectTransform>().pivot = new Vector2(0f, 0f);
+
+            var speedIconGo = CreateUIElement("SpeedIcon", speedPanel.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 2f), new Vector2(44f, 44f));
+            var speedIconImg = speedIconGo.AddComponent<UnityEngine.UI.Image>();
+            speedIconImg.sprite = boltSprite != null ? boltSprite : roundedSprite;
+            speedIconImg.color = boltSprite != null ? Color.white : goldAccent;
+            speedIconImg.preserveAspect = true;
+            speedIconImg.raycastTarget = false;
+
+            var speedGo = CreateHudText("SpeedText", speedPanel.transform, "50 km/h", 31, TextAlignmentOptions.MidlineRight, fontAsset, hudOutlineMat);
+            SetStretchOffsets(speedGo.GetComponent<RectTransform>(), 64f, 18f, 18f, 6f);
+
+            var speedTrackGo = CreateUIElement("SpeedBarTrack", speedPanel.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, Vector2.zero);
+            var speedTrackRt = speedTrackGo.GetComponent<RectTransform>();
+            speedTrackRt.offsetMin = new Vector2(66f, 10f);
+            speedTrackRt.offsetMax = new Vector2(-18f, 18f);
+            var speedTrackImg = speedTrackGo.AddComponent<UnityEngine.UI.Image>();
+            speedTrackImg.sprite = whiteSprite;
+            speedTrackImg.color = navyRim;
+            speedTrackImg.raycastTarget = false;
+
+            var speedFillGo = CreateUIElement("SpeedFillBar", speedTrackGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var speedFill = speedFillGo.AddComponent<UnityEngine.UI.Image>();
+            speedFill.sprite = whiteSprite;
+            speedFill.type = UnityEngine.UI.Image.Type.Filled;
+            speedFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+            speedFill.fillAmount = 0.35f;
+            speedFill.color = cyanPrimary;
+            speedFill.raycastTarget = false;
+
+            // 1G. Upper-Center Skewed Arcade Banner Ribbon
+            var bannerPanel = CreateUIElement("BannerPanel", hudT, new Vector2(0.5f, 0.75f), new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(780f, 96f));
+            bannerPanel.transform.localRotation = Quaternion.Euler(0f, 0f, -1.5f);
+            var bannerShadow = CreatePanelImage("Shadow", bannerPanel.transform, roundedSprite, navyRim, 1.6f, false);
+            SetRect(bannerShadow.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, -8f), Vector2.zero);
+            var bannerBorderImg = CreatePanelImage("Border", bannerPanel.transform, roundedSprite, goldAccent, 1.6f, false);
+            var bannerBodyImg = CreatePanelImage("Body", bannerPanel.transform, roundedSprite, new Color(0.06f, 0.10f, 0.21f, 0.94f), 1.8f, false);
+            SetStretchOffsets(bannerBodyImg.rectTransform, 6f, 6f, 6f, 6f);
+            var bannerGo = CreateHudText("BannerText", bannerPanel.transform, "", 42, TextAlignmentOptions.Center, fontAsset, hudOutlineMat);
+            var bannerTmp = bannerGo.GetComponent<TMP_Text>();
+            bannerTmp.enableAutoSizing = true;
+            bannerTmp.fontSizeMin = 24f;
+            bannerTmp.fontSizeMax = 44f;
+            SetStretchOffsets(bannerGo.GetComponent<RectTransform>(), 28f, 8f, 28f, 8f);
+            bannerPanel.SetActive(false);
 
             // ================= 2. START SCREEN =================
             var startGo = CreateUIElement("StartScreen", canvasGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -483,6 +610,15 @@ namespace Workaholic.Editor
             so.FindProperty("nitroFillBar").objectReferenceValue = nitroFill;
             so.FindProperty("magnetFillBar").objectReferenceValue = magnetFill;
 
+            so.FindProperty("bannerContainer").objectReferenceValue = bannerPanel;
+            so.FindProperty("bannerBorder").objectReferenceValue = bannerBorderImg;
+            so.FindProperty("coinIconTransform").objectReferenceValue = coinIconGo.GetComponent<RectTransform>();
+            so.FindProperty("multiplierBadgeTransform").objectReferenceValue = multBadgeGo.GetComponent<RectTransform>();
+            so.FindProperty("nitroTimerText").objectReferenceValue = nitroTimerTxt;
+            so.FindProperty("magnetTimerText").objectReferenceValue = magnetTimerTxt;
+            so.FindProperty("speedFillBar").objectReferenceValue = speedFill;
+            so.FindProperty("bestScoreText").objectReferenceValue = bestScoreGo.GetComponent<TMP_Text>();
+
             so.FindProperty("startButton").objectReferenceValue = startBtn;
             so.FindProperty("shopButton").objectReferenceValue = shopBtn;
             so.FindProperty("settingsButton").objectReferenceValue = settingsBtn;
@@ -541,25 +677,240 @@ namespace Workaholic.Editor
             return btn;
         }
 
-        private static GameObject CreateBadge(string name, Transform parent, string label, Vector2 pos, Color accent, Sprite fillSprite, TMP_FontAsset font, out Image fillBar)
+        private static TMP_FontAsset LoadOrCreateHudFont(out Material outlineMaterial)
         {
-            var badge = CreateUIElement(name, parent, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, new Vector2(230f, 56f));
-            var bg = badge.AddComponent<Image>();
-            bg.color = new Color(0.08f, 0.10f, 0.16f, 0.85f);
+            const string sdfPath = "Assets/_Project/Assets/Fonts/Kanit-Black-HUD SDF.asset";
+            const string outlineMatPath = "Assets/_Project/Assets/Fonts/Kanit-Black-HUD Outline.mat";
 
-            var fillGo = CreateUIElement("FillBar", badge.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            fillBar = fillGo.AddComponent<Image>();
-            fillBar.sprite = fillSprite;
-            fillBar.color = new Color(accent.r, accent.g, accent.b, 0.45f);
-            fillBar.type = Image.Type.Filled;
-            fillBar.fillMethod = Image.FillMethod.Horizontal;
+            TMP_FontAsset fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(sdfPath);
+            if (fontAsset == null)
+            {
+                var ttf = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/Assets/Fonts/Kanit-Black.ttf");
+                if (ttf != null)
+                {
+                    fontAsset = TMP_FontAsset.CreateFontAsset(ttf);
+                    if (fontAsset != null)
+                    {
+                        AssetDatabase.CreateAsset(fontAsset, sdfPath);
+                        if (fontAsset.atlasTextures != null && fontAsset.atlasTextures.Length > 0 && fontAsset.atlasTextures[0] != null)
+                        {
+                            fontAsset.atlasTextures[0].name = "Kanit-Black-HUD Atlas";
+                            AssetDatabase.AddObjectToAsset(fontAsset.atlasTextures[0], fontAsset);
+                        }
+                        if (fontAsset.material != null)
+                        {
+                            fontAsset.material.name = "Kanit-Black-HUD Material";
+                            AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+                        }
+                        AssetDatabase.SaveAssets();
+                    }
+                }
+            }
+
+            if (fontAsset == null)
+            {
+                fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Project/Assets/Fonts/Kanit-Black SDF.asset");
+            }
+            if (fontAsset == null)
+            {
+                fontAsset = TMP_Settings.defaultFontAsset;
+            }
+
+            outlineMaterial = AssetDatabase.LoadAssetAtPath<Material>(outlineMatPath);
+            if (outlineMaterial == null && fontAsset != null && fontAsset.material != null)
+            {
+                ShaderUtilities.GetShaderPropertyIDs();
+                outlineMaterial = new Material(fontAsset.material);
+                outlineMaterial.name = "Kanit-Black-HUD Outline";
+                outlineMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+                outlineMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.22f);
+                outlineMaterial.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(10, 18, 36, 255));
+                outlineMaterial.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+                outlineMaterial.SetColor(ShaderUtilities.ID_UnderlayColor, new Color32(8, 14, 28, 225));
+                outlineMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.35f);
+                outlineMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.55f);
+                outlineMaterial.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.28f);
+                outlineMaterial.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.1f);
+                AssetDatabase.CreateAsset(outlineMaterial, outlineMatPath);
+                AssetDatabase.SaveAssets();
+            }
+
+            return fontAsset;
+        }
+
+        private static UnityEngine.UI.Image CreatePanelImage(string name, Transform parent, Sprite sprite, Color color, float ppuMultiplier, bool raycastTarget)
+        {
+            var go = CreateUIElement(name, parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = ppuMultiplier;
+            img.color = color;
+            img.raycastTarget = raycastTarget;
+            return img;
+        }
+
+        private static GameObject CreatePillPanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size, Sprite roundedSprite, Color fillColor, Color rimColor, Color glossColor, float ppuMultiplier)
+        {
+            var root = CreateUIElement(name, parent, anchorMin, anchorMax, pos, size);
+            var shadow = CreatePanelImage("Shadow", root.transform, roundedSprite, rimColor, ppuMultiplier, false);
+            SetRect(shadow.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, -6f), Vector2.zero);
+
+            var body = CreatePanelImage("Body", root.transform, roundedSprite, fillColor, ppuMultiplier, false);
+            AddUiOutline(body.gameObject, rimColor, 3f);
+
+            if (glossColor.a > 0.001f)
+            {
+                var gloss = CreatePanelImage("Gloss", root.transform, roundedSprite, glossColor, ppuMultiplier * 1.4f, false);
+                SetStretchOffsets(gloss.rectTransform, 14f, size.y * 0.52f, 14f, 6f);
+            }
+
+            return root;
+        }
+
+        private static GameObject CreateHudText(string name, Transform parent, string content, float fontSize, TextAlignmentOptions align, TMP_FontAsset font, Material outlineMat)
+        {
+            var go = CreateText(name, parent, content, fontSize, align, font);
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.raycastTarget = false;
+            if (outlineMat != null)
+            {
+                tmp.fontSharedMaterial = outlineMat;
+            }
+            return go;
+        }
+
+        private static GameObject CreateSubwayPowerUpBadge(
+            string name,
+            Transform parent,
+            string initialLabel,
+            Vector2 pos,
+            Color accent,
+            Sprite iconSprite,
+            bool cropCircularIcon,
+            Sprite roundedSprite,
+            Sprite whiteSprite,
+            Color navyPanel,
+            Color navyRim,
+            TMP_FontAsset font,
+            Material outlineMat,
+            out UnityEngine.UI.Image fillBar,
+            out TMP_Text timerText)
+        {
+            var badge = CreateUIElement(name, parent, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, new Vector2(276f, 76f));
+            badge.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
+
+            // Track tucked behind right side of medallion
+            var trackShadow = CreateUIElement("TrackShadow", badge.transform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, Vector2.zero);
+            var trackShadowRt = trackShadow.GetComponent<RectTransform>();
+            trackShadowRt.offsetMin = new Vector2(36f, -27f);
+            trackShadowRt.offsetMax = new Vector2(0f, 17f);
+            var trackShadowImg = trackShadow.AddComponent<UnityEngine.UI.Image>();
+            trackShadowImg.sprite = roundedSprite;
+            trackShadowImg.type = UnityEngine.UI.Image.Type.Sliced;
+            trackShadowImg.pixelsPerUnitMultiplier = 2.2f;
+            trackShadowImg.color = navyRim;
+            trackShadowImg.raycastTarget = false;
+
+            var trackBody = CreateUIElement("TrackBody", badge.transform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, Vector2.zero);
+            var trackBodyRt = trackBody.GetComponent<RectTransform>();
+            trackBodyRt.offsetMin = new Vector2(36f, -22f);
+            trackBodyRt.offsetMax = new Vector2(0f, 22f);
+            var trackBodyImg = trackBody.AddComponent<UnityEngine.UI.Image>();
+            trackBodyImg.sprite = roundedSprite;
+            trackBodyImg.type = UnityEngine.UI.Image.Type.Sliced;
+            trackBodyImg.pixelsPerUnitMultiplier = 2.2f;
+            trackBodyImg.color = navyPanel;
+            trackBodyImg.raycastTarget = false;
+            AddUiOutline(trackBody, navyRim, 2.8f);
+
+            var fillMaskGo = CreateUIElement("FillMask", trackBody.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            SetStretchOffsets(fillMaskGo.GetComponent<RectTransform>(), 38f, 6f, 8f, 6f);
+            fillMaskGo.AddComponent<UnityEngine.UI.RectMask2D>();
+
+            var fillGo = CreateUIElement("FillBar", fillMaskGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            fillBar = fillGo.AddComponent<UnityEngine.UI.Image>();
+            fillBar.sprite = whiteSprite;
+            fillBar.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+            fillBar.type = UnityEngine.UI.Image.Type.Filled;
+            fillBar.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
             fillBar.fillAmount = 1f;
+            fillBar.raycastTarget = false;
 
-            var txt = CreateText("Label", badge.transform, label, 26, TextAlignmentOptions.Center, font);
-            txt.GetComponent<TMP_Text>().color = accent;
-            SetRect(txt.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var timerGo = CreateHudText("Label", trackBody.transform, initialLabel, 22, TextAlignmentOptions.MidlineRight, font, outlineMat);
+            SetStretchOffsets(timerGo.GetComponent<RectTransform>(), 40f, 0f, 14f, 0f);
+            timerText = timerGo.GetComponent<TMP_Text>();
+
+            // Left circular medallion
+            var medallion = CreateUIElement("Medallion", badge.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(38f, 0f), new Vector2(76f, 76f));
+            var rimImg = medallion.AddComponent<UnityEngine.UI.Image>();
+            rimImg.sprite = roundedSprite;
+            rimImg.type = UnityEngine.UI.Image.Type.Simple;
+            rimImg.color = accent;
+            rimImg.raycastTarget = false;
+            AddUiOutline(medallion, navyRim, 3f);
+
+            var innerGo = CreateUIElement("Inner", medallion.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            SetStretchOffsets(innerGo.GetComponent<RectTransform>(), 6f, 6f, 6f, 6f);
+            var innerImg = innerGo.AddComponent<UnityEngine.UI.Image>();
+            innerImg.sprite = roundedSprite;
+            innerImg.type = UnityEngine.UI.Image.Type.Simple;
+            innerImg.color = new Color(0.07f, 0.11f, 0.22f, 1f);
+            innerImg.raycastTarget = false;
+
+            if (cropCircularIcon && iconSprite != null)
+            {
+                var maskGo = CreateUIElement("IconMask", innerGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                SetStretchOffsets(maskGo.GetComponent<RectTransform>(), 3f, 3f, 3f, 3f);
+                var maskImg = maskGo.AddComponent<UnityEngine.UI.Image>();
+                maskImg.sprite = roundedSprite;
+                maskImg.type = UnityEngine.UI.Image.Type.Simple;
+                maskImg.raycastTarget = false;
+                var mask = maskGo.AddComponent<UnityEngine.UI.Mask>();
+                mask.showMaskGraphic = false;
+
+                var iconGo = CreateUIElement("Icon", maskGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                iconGo.transform.localScale = new Vector3(1.16f, 1.16f, 1f);
+                var iconImg = iconGo.AddComponent<UnityEngine.UI.Image>();
+                iconImg.sprite = iconSprite;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+            }
+            else if (iconSprite != null)
+            {
+                var iconGo = CreateUIElement("Icon", innerGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                SetStretchOffsets(iconGo.GetComponent<RectTransform>(), 8f, 8f, 8f, 8f);
+                var iconImg = iconGo.AddComponent<UnityEngine.UI.Image>();
+                iconImg.sprite = iconSprite;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+            }
+
             badge.SetActive(false);
             return badge;
+        }
+
+        private static void SetStretchOffsets(RectTransform rt, float left, float bottom, float right, float top)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(left, bottom);
+            rt.offsetMax = new Vector2(-right, -top);
+        }
+
+        private static void AddUiOutline(GameObject go, Color color, float thickness)
+        {
+            var outline = go.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = color;
+            outline.effectDistance = new Vector2(thickness, -thickness);
+        }
+
+        private static void AddUiShadow(GameObject go, Color color, Vector2 offset)
+        {
+            var shadow = go.AddComponent<UnityEngine.UI.Shadow>();
+            shadow.effectColor = color;
+            shadow.effectDistance = offset;
         }
 
         private static void CreateUpgradeRow(Transform parent, string name, float anchorY, TMP_FontAsset font, out TMP_Text lvlText, out TMP_Text costText, out Button btn)
