@@ -4409,9 +4409,9 @@ MonoBehaviour:
   - {fileID: 1709254077376921, guid: 279584317625fa44c84ed7db4b3d6052, type: 3}
   - {fileID: 1709254077376921, guid: 4cb20c53f0a27634983192d4c2bfe051, type: 3}
   - {fileID: 1709254077376921, guid: 901e2781b05ae574186643b4885e5fa7, type: 3}
-  obstacleChance: 0.65
-  coinRowChance: 0.75
-  powerUpChance: 0.15
+  obstacleChance: 0.428
+  coinRowChance: 0.806
+  powerUpChance: 0.194
 --- !u!4 &546272574
 Transform:
   m_ObjectHideFlags: 0
@@ -5491,8 +5491,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 698211409}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.12186935, y: 0, z: 0, w: 0.99254614}
-  m_LocalPosition: {x: 0, y: 3.8, z: -6.5}
+  m_LocalRotation: {x: 0.126334, y: -0.0029760103, z: 0.0003790042, w: 0.9919833}
+  m_LocalPosition: {x: 0.116170846, y: 5.012893, z: -19.361233}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
