@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Workaholic.Dream;
 
 /// <summary>
 /// Gắn vào nhân vật (DreamPlayer). Khi Magnet đang bật, mọi DreamCoin trong bán kính
