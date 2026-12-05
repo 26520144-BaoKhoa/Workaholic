@@ -9650,9 +9650,9 @@ MonoBehaviour:
   tiltAngle: 18
   tiltSpeed: 12
   startSpeed: 14
-  maxSpeed: 30
-  speedIncreaseRate: 0.15
-  nitroSpeedMultiplier: 1.7
+  maxSpeed: 99
+  speedIncreaseRate: 0.35
+  nitroSpeedMultiplier: 2
   gravity: -26
   bikeVisual: {fileID: 842767343}
   riderVisual: {fileID: 38874975}
