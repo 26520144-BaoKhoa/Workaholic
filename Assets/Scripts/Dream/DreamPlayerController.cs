@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -476,15 +476,18 @@ namespace Workaholic.Dream
         {
             if (IsDead) return;
 
-            // Only check collisions in front of player (normal.z < -0.5f means we hit something facing us)
-            if (hit.normal.z < -0.4f)
+            var obstacle = hit.gameObject.GetComponent<DreamObstacle>();
+            if (obstacle == null) obstacle = hit.gameObject.GetComponentInParent<DreamObstacle>();
+
+            if (obstacle != null
+                || hit.gameObject.CompareTag("Obstacle")
+                || hit.gameObject.CompareTag("Bike Obstacle")
+                || hit.gameObject.CompareTag("Big Obstacle")
+                || hit.gameObject.CompareTag("Medium Obstacle"))
             {
-                var obstacle = hit.gameObject.GetComponent<DreamObstacle>();
-                if (obstacle == null) obstacle = hit.gameObject.GetComponentInParent<DreamObstacle>();
-                if (obstacle != null || hit.gameObject.CompareTag("Obstacle") || hit.gameObject.CompareTag("Bike Obstacle") || hit.gameObject.CompareTag("Big Obstacle") || hit.gameObject.CompareTag("Medium Obstacle"))
-                {
-                    HandleObstacleHit(obstacle, hit.gameObject);
-                }
+                if (hit.normal.y > 0.5f) return;
+
+                HandleObstacleHit(obstacle, hit.gameObject);
             }
         }
 
@@ -505,7 +508,16 @@ namespace Workaholic.Dream
                 if (sparkVfx != null) sparkVfx.Play();
                 return;
             }
-
+            // Né: xác suất chướng ngại biến mất, nhân vật không chết (khiên không bị mất)
+            var gmDodge = DreamGameManager.Instance;
+            if (gmDodge != null && UnityEngine.Random.value < gmDodge.GetDodgeChance())
+            {
+                if (obstacle != null) obstacle.Smash();
+                else Destroy(obstacleGo);
+                PlaySfx(powerUpSound, 0.7f);
+                if (sparkVfx != null) sparkVfx.Play();
+                return;
+            }
             // Case 2: Shield active -> Break shield, survive!
             if (HasShield)
             {

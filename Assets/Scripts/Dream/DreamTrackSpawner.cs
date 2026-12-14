@@ -288,7 +288,8 @@ namespace Workaholic.Dream
                 }
 
                 // Occasionally spawn a Power-up in the open lane
-                if (Random.value < (spawnedAnyObstacle ? powerUpChance * 0.65f : powerUpChance))
+                float puChance = GetPowerUpChance();
+                if (Random.value < (spawnedAnyObstacle ? puChance * 0.65f : puChance))
                 {
                     SpawnPowerUpAt(chunkTransform, chunk, openLane, zPos + 4.5f);
                 }
@@ -359,21 +360,41 @@ namespace Workaholic.Dream
             {
                 GameObject obs = Instantiate(obstaclePrefab, chunkTransform);
                 obs.transform.localPosition = new Vector3(laneX, 0f, zPos);
-                // All vehicles face forward (+Z) and drive slower than the player
                 obs.transform.localRotation = Quaternion.identity;
 
-                // Attach human rider if this obstacle is a motorbike
                 AttachRiderIfMotorbike(obs, obstaclePrefab.name);
 
-                // All vehicles move forward (+Z) slower than player (player starts at 14, max 30)
-                float vehicleForwardSpeed = isCarOrBus ? Random.Range(4.0f, 6.5f) : Random.Range(5.5f, 8.5f);
+                // Randomize movement type
+                ObstacleMovementType movementType;
+                float roll = Random.value;
+                if (roll < 0.15f)
+                    movementType = ObstacleMovementType.Backward;
+                else if (roll < 0.35f)
+                    movementType = ObstacleMovementType.Stationary;
+                else
+                    movementType = ObstacleMovementType.Forward;
 
-                // Ensure Obstacle component is attached & configured
+                float vehicleSpeed = 0f;
+                switch (movementType)
+                {
+                    case ObstacleMovementType.Forward:
+                        vehicleSpeed = isCarOrBus ? Random.Range(4.0f, 6.5f) : Random.Range(5.5f, 8.5f);
+                        break;
+                    case ObstacleMovementType.Stationary:
+                        vehicleSpeed = 0f;
+                        break;
+                    case ObstacleMovementType.Backward:
+                        vehicleSpeed = isCarOrBus ? -Random.Range(2.0f, 4.0f) : -Random.Range(2.5f, 5.0f);
+                        break;
+                }
+
                 var dreamObs = obs.GetComponent<DreamObstacle>();
                 if (dreamObs == null) dreamObs = obs.AddComponent<DreamObstacle>();
-                dreamObs.Configure(ObstaclePassType.MustDodge, vehicleForwardSpeed);
+                dreamObs.Configure(ObstaclePassType.MustDodge, vehicleSpeed);
 
-                // Ensure proper collider is present
+                // Optionally, if DreamObstacle supports movement type, set it here:
+                // dreamObs.SetMovementType(movementType);
+
                 var col = obs.GetComponentInChildren<Collider>();
                 if (col == null)
                 {
@@ -387,6 +408,7 @@ namespace Workaholic.Dream
 
             return isCarOrBus;
         }
+
 
         private void AttachRiderIfMotorbike(GameObject bikeGo, string prefabName)
         {
@@ -468,7 +490,11 @@ namespace Workaholic.Dream
                 chunk.RegisterSpawnedObject(coin);
             }
         }
-
+        private float GetPowerUpChance()
+        {
+            float mult = DreamGameManager.Instance != null ? DreamGameManager.Instance.GetPowerUpMultiplier() : 1f;
+            return Mathf.Min(1f, powerUpChance * mult);
+        }
         private void SpawnPowerUpAt(Transform chunkTransform, DreamTrackChunk chunk, int lane, float zPos)
         {
             float laneX = (lane - 1) * laneOffset;
