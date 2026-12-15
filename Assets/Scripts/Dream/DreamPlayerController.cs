@@ -48,6 +48,8 @@ namespace Workaholic.Dream
         public bool HasShield { get; private set; }
         public bool IsMagnetActive { get; private set; }
         public bool IsDead { get; private set; }
+        public float DistanceTravelled { get; private set;  }
+        public Vector3 Heading => transform.forward;
 
         private CharacterController _characterController;
         private Vector3 _velocity;
@@ -57,6 +59,9 @@ namespace Workaholic.Dream
         private float _magnetTimer;
         private ParticleSystem _exhaustVfx;
         private ParticleSystem _speedLinesVfx;
+        private Vector3 _laneAnchor;
+        private DreamTurnZone _currentTurnZone;
+        private int _queuedTurn;
 
         // Swipe input tracking
         private Vector2 _touchStartPos;
@@ -93,6 +98,7 @@ namespace Workaholic.Dream
             if (_characterController == null) _characterController = gameObject.AddComponent<CharacterController>();
             CurrentSpeed = startSpeed;
             _targetX = 0f;
+            _laneAnchor = transform.position;
         }
 
         private void Start()
@@ -220,7 +226,12 @@ namespace Workaholic.Dream
 
         public void ResetPlayer(Vector3 startPosition)
         {
+            transform.rotation = Quaternion.identity;
             transform.position = startPosition;
+            _laneAnchor = startPosition;
+            _currentTurnZone = null;
+            _queuedTurn = 0;
+            DistanceTravelled = 0f;
             CurrentLane = 1;
             _targetX = 0f;
             CurrentSpeed = startSpeed;
@@ -247,6 +258,7 @@ namespace Workaholic.Dream
             if (IsDead) return;
 
             HandleInput();
+            UpdateQueuedTurn();
             UpdateSpeed();
             UpdateTimers();
             ApplyMovement();
@@ -324,10 +336,37 @@ namespace Workaholic.Dream
             if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) moveRight = true;
 #endif
 
-            if (moveLeft) ChangeLane(-1);
-            if (moveRight) ChangeLane(1);
+            if (moveLeft) Steer(-1);
+            if (moveRight) Steer(1);
+        }
+        private void Steer(int dir)
+        {
+            Debug.Log($"Bam {(dir < 0 ? "A (trai)" : "D (phai)")} | trong vung re: {_currentTurnZone != null}");
+            if (_currentTurnZone != null && _currentTurnZone.Allows(dir))
+            {
+                if (HasReachedPivot(_currentTurnZone)) ExecuteTurn(dir);
+                else _queuedTurn = dir;
+                return;
+            }
+            ChangeLane(dir);
         }
 
+        private bool HasReachedPivot(DreamTurnZone zone)
+        {
+            return Vector3.Dot(zone.Pivot.position - transform.position, transform.forward) <= 0f;
+        }
+        private void UpdateQueuedTurn()
+        {
+            if (_queuedTurn == 0 || _currentTurnZone == null) return;
+            if (HasReachedPivot(_currentTurnZone)) ExecuteTurn(_queuedTurn);
+        }
+        private void ExecuteTurn(int dir)
+        {
+            transform.Rotate(0f, 90f * dir, 0f, Space.World);
+            _laneAnchor = _currentTurnZone.Pivot.position;
+            _queuedTurn = 0;
+            _currentTurnZone = null;
+        }
         public void ChangeLane(int direction)
         {
             int targetLane = Mathf.Clamp(CurrentLane + direction, 0, 2);
@@ -371,7 +410,7 @@ namespace Workaholic.Dream
         private void ApplyMovement()
         {
             // 1. Calculate X movement towards target lane
-            float currentX = transform.position.x;
+            float currentX = Vector3.Dot(transform.position - _laneAnchor, transform.right);
             float newX = Mathf.MoveTowards(currentX, _targetX, laneSwitchSpeed * Time.deltaTime);
             float xDiff = newX - currentX;
 
@@ -401,8 +440,8 @@ namespace Workaholic.Dream
             // 3. Calculate Z movement (Forward run)
             float forwardSpeed = CurrentSpeed;
             if (IsNitroActive) forwardSpeed *= nitroSpeedMultiplier;
-
-            Vector3 move = new Vector3(xDiff, _velocity.y * Time.deltaTime, forwardSpeed * Time.deltaTime);
+            DistanceTravelled += forwardSpeed * Time.deltaTime;
+            Vector3 move = transform.right * xDiff + Vector3.up * (_velocity.y * Time.deltaTime) + transform.forward * (forwardSpeed * Time.deltaTime);
             _characterController.Move(move);
         }
 
@@ -441,6 +480,15 @@ namespace Workaholic.Dream
         {
             if (IsDead) return;
 
+            //0. Vung nga re
+            var turnZone = other.GetComponent<DreamTurnZone>();
+            if(turnZone != null)
+            {
+                Debug.Log($"Vao vung re | cho phep trai={turnZone.AllowLeft} phai={turnZone.AllowRight}");
+                _currentTurnZone = turnZone;
+                return;
+            }
+
             // 1. Coins
             var coin = other.GetComponent<DreamCoin>();
             if (coin == null) coin = other.GetComponentInParent<DreamCoin>();
@@ -471,13 +519,25 @@ namespace Workaholic.Dream
                 HandleObstacleHit(obstacle, other.gameObject);
             }
         }
-
+        private void OnTriggerExit(Collider other)
+        {
+            var turnZone = other.GetComponent<DreamTurnZone>();
+            if(turnZone != null && turnZone == _currentTurnZone)
+            {
+                _currentTurnZone = null;
+                _queuedTurn = 0;
+            }
+        }
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
             if (IsDead) return;
-
+            if(hit.gameObject.GetComponent<DreamDeadEnd>() != null)
+            {
+                CrashAndDie();
+                return;
+            }
             // Only check collisions in front of player (normal.z < -0.5f means we hit something facing us)
-            if (hit.normal.z < -0.4f)
+            if (Vector3.Dot(hit.normal, transform.forward )< -0.4f)
             {
                 var obstacle = hit.gameObject.GetComponent<DreamObstacle>();
                 if (obstacle == null) obstacle = hit.gameObject.GetComponentInParent<DreamObstacle>();

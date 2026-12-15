@@ -5354,6 +5354,13 @@ MonoBehaviour:
   despawnDistance: 45
   laneOffset: 2.5
   roadPrefab: {fileID: 1709254077376921, guid: 46aa1ed8389e4f446b7565c44b8bef75, type: 3}
+  enableTurns: 1
+  roadWidth: 9
+  junctionPrefab: {fileID: 1022684279381307951, guid: 6b27e75f03ab9f64e8c5514238a101bc, type: 3}
+  firstTurnAfterChunks: 8
+  minStraightChunks: 4
+  turnChance: 0.35
+  turnApproachDistance: 35
   bigObstaclePrefabs:
   - {fileID: 1709254077376921, guid: 44d617786dccd4c488a4b679f6053281, type: 3}
   - {fileID: 1709254077376921, guid: f19da991cc51e9f4c85c3de0a1a088a4, type: 3}
@@ -6605,6 +6612,7 @@ MonoBehaviour:
   smoothSpeedX: 10
   smoothSpeedY: 12
   pitchAngle: 14
+  turnSmoothSpeed: 8
   baseFov: 60
   nitroFov: 74
   fovLerpSpeed: 6

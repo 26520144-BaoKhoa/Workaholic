@@ -201,7 +201,7 @@ namespace Workaholic.Dream
             {
                 if (player != null)
                 {
-                    float distance = Mathf.Max(0f, player.transform.position.z - _startZ);
+                    float distance = player.DistanceTravelled;
                     int rawDist = Mathf.FloorToInt(distance);
                     if (rawDist >= _nextMilestone)
                     {

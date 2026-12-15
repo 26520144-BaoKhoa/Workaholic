@@ -10,6 +10,7 @@ namespace Workaholic.Dream
         [SerializeField] private float smoothSpeedX = 10f;
         [SerializeField] private float smoothSpeedY = 12f;
         [SerializeField] private float pitchAngle = 14f;
+        [SerializeField] private float turnSmoothSpeed = 8f;
 
         [Header("Dynamic FOV")]
         [SerializeField] private float baseFov = 60f;
@@ -22,6 +23,7 @@ namespace Workaholic.Dream
         private Vector3 _shakeOffset;
         private Camera _cam;
         private DreamPlayerController _playerController;
+        private float _yaw;
 
         private void Start()
         {
@@ -39,12 +41,14 @@ namespace Workaholic.Dream
             {
                 _playerController = target.GetComponent<DreamPlayerController>();
             }
+            if (target != null) _yaw = target.eulerAngles.y;
         }
 
         public void SetTarget(Transform newTarget)
         {
             target = newTarget;
             _playerController = target != null ? target.GetComponent<DreamPlayerController>() : null;
+            if (target != null) _yaw = target.eulerAngles.y;
         }
 
         public void Shake(float duration = 0.3f, float magnitude = 0.35f)
@@ -68,23 +72,20 @@ namespace Workaholic.Dream
                 _shakeOffset = Vector3.zero;
             }
 
-            // Smooth X position to dampen quick lane shifts
-            float currentX = transform.position.x;
-            float targetX = target.position.x + offset.x;
-            float smoothX = Mathf.Lerp(currentX, targetX, smoothSpeedX * Time.deltaTime);
+            _yaw = Mathf.LerpAngle(_yaw, target.eulerAngles.y, turnSmoothSpeed * Time.deltaTime);
+            Quaternion yawRot = Quaternion.Euler(0f, _yaw, 0f);
+            Vector3 right = yawRot * Vector3.right;
+            Vector3 forward = yawRot * Vector3.forward;
 
-            // Smooth Y position
-            float currentY = transform.position.y;
-            float targetY = target.position.y + offset.y;
-            float smoothY = Mathf.Lerp(currentY, targetY, smoothSpeedY * Time.deltaTime);
+            Vector3 desired = target.position + yawRot * offset;
+            Vector3 delta = desired - transform.position;
 
-            // Rigid Z follow to keep distance
-            float newZ = target.position.z + offset.z;
+            float lateral = Vector3.Dot(delta, right) * Mathf.Clamp01(smoothSpeedX * Time.deltaTime);
+            float vertical = delta.y * Mathf.Clamp01(smoothSpeedY * Time.deltaTime);
+            float depth = Vector3.Dot(delta, forward);
 
-            transform.position = new Vector3(smoothX, smoothY, newZ) + _shakeOffset;
-
-            // Look towards a point ahead on the track
-            transform.rotation = Quaternion.Euler(pitchAngle, 0f, 0f);
+            transform.position = transform.position + right * lateral + Vector3.up * vertical + forward * depth + _shakeOffset;
+            transform.rotation = Quaternion.Euler(pitchAngle, _yaw, 0f);
 
             // Dynamic FOV boost on Nitro / high speed
             if (_cam != null && _playerController != null)

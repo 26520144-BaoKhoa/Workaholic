@@ -18,6 +18,16 @@ namespace Workaholic.Dream
         [Header("Road Prefab")]
         [SerializeField] private GameObject roadPrefab;
 
+        [Header("Turns")]
+        [SerializeField] private bool enableTurns = true;
+        [SerializeField] private float roadWidth = 9f;
+        [SerializeField] private GameObject junctionPrefab;
+        [SerializeField] private int firstTurnAfterChunks = 8;
+        [SerializeField] private int minStraightChunks = 4;
+        [Range(0f, 1f)]
+        [SerializeField] private float turnChance = 0.35f;
+        [SerializeField] private float turnApproachDistance = 14f;
+
         [Header("Obstacle Prefabs")]
         [SerializeField] private GameObject[] bigObstaclePrefabs;    // Bus, Corrugated Truck
         [SerializeField] private GameObject[] mediumObstaclePrefabs; // Vios, Oncoming bikes
@@ -44,7 +54,11 @@ namespace Workaholic.Dream
         [Range(0f, 1f)] [SerializeField] private float powerUpChance = 0.15f;
 
         private readonly Queue<DreamTrackChunk> _activeChunks = new Queue<DreamTrackChunk>();
-        private float _nextSpawnZ = 0f;
+        private Vector3 _nextSpawnPos = Vector3.zero;
+        private Quaternion _nextSpawnRot = Quaternion.identity;
+        private int _straightSinceTurn = 0;
+        private Material _junctionMat;
+        private Mesh _flatCubeMesh;
         private int _chunkCounter = 0;
         private int _lastOpenLane = 1;
 
@@ -108,8 +122,9 @@ namespace Workaholic.Dream
             if (playerTransform == null) return;
 
             // Check if player has moved forward enough to spawn next chunk
-            float playerZ = playerTransform.position.z;
-            while (_activeChunks.Count < maxActiveChunks || _nextSpawnZ - playerZ < (initialChunks - 1) * chunkLength)
+            Vector3 playerPos = playerTransform.position;
+            int guard = 0;
+            while ((_activeChunks.Count < maxActiveChunks || Vector3.Distance(_nextSpawnPos, playerPos) < (initialChunks - 1) * chunkLength) && guard++ < 32)
             {
                 SpawnChunk(false);
             }
@@ -118,10 +133,10 @@ namespace Workaholic.Dream
             if (_activeChunks.Count > 0)
             {
                 DreamTrackChunk firstChunk = _activeChunks.Peek();
-                if (firstChunk != null && playerZ - firstChunk.transform.position.z > despawnDistance)
+                if (firstChunk != null && Vector3.Distance(playerPos, firstChunk.transform.position) > despawnDistance)
                 {
                     _activeChunks.Dequeue();
-                    firstChunk.ClearChunk(playerZ - 15f);
+                    firstChunk.ClearChunk(playerPos, playerTransform.forward);
                 }
             }
         }
@@ -134,7 +149,9 @@ namespace Workaholic.Dream
                 if (chunk != null) chunk.ClearChunk();
             }
 
-            _nextSpawnZ = 0f;
+            _nextSpawnPos = Vector3.zero;
+            _nextSpawnRot = Quaternion.identity;
+            _straightSinceTurn = 0;
             _chunkCounter = 0;
             _lastOpenLane = 1;
 
@@ -146,9 +163,21 @@ namespace Workaholic.Dream
 
         private void SpawnChunk(bool isSafeZone)
         {
+            bool makeJunction = enableTurns && !isSafeZone
+                && _chunkCounter >= firstTurnAfterChunks
+                && _straightSinceTurn >= minStraightChunks
+                && Random.value < turnChance;
+            if (makeJunction)
+            {
+                SpawnJunction();
+                return;
+            }
+            _straightSinceTurn++;
+
+
             // 1. Create Chunk Root
             GameObject chunkGo = new GameObject($"TrackChunk_{_chunkCounter++}");
-            chunkGo.transform.position = new Vector3(0f, 0f, _nextSpawnZ);
+            chunkGo.transform.SetPositionAndRotation(_nextSpawnPos, _nextSpawnRot);
             chunkGo.transform.SetParent(transform);
 
             DreamTrackChunk chunk = chunkGo.AddComponent<DreamTrackChunk>();
@@ -179,7 +208,141 @@ namespace Workaholic.Dream
                 SpawnTrackContent(chunkGo.transform, chunk);
             }
 
-            _nextSpawnZ += chunkLength;
+            _nextSpawnPos += _nextSpawnRot * Vector3.forward * chunkLength;
+        }
+
+        private void SpawnJunction()
+        {
+            int dir = Random.value < 0.5f ? -1 : 1;
+            float w = roadWidth;
+            GameObject go = new GameObject($"TrackJunction_{_chunkCounter++}");
+            go.transform.SetPositionAndRotation(_nextSpawnPos, _nextSpawnRot);
+            go.transform.SetParent(transform);
+            DreamTrackChunk chunk = go.AddComponent<DreamTrackChunk>();
+            _activeChunks.Enqueue(chunk);
+            if (junctionPrefab != null)
+            {
+                GameObject floor = Instantiate(junctionPrefab, go.transform);
+                floor.transform.localPosition = Vector3.zero;
+                floor.transform.localRotation = Quaternion.identity;
+                floor.transform.localScale = new Vector3(dir < 0 ? -1f : 1f, 1f, 1f);
+            }
+            else
+            {
+                if(_junctionMat == null)
+                {
+                    _junctionMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                    _junctionMat.color = new Color(0.18f, 0.18f, 0.2f);
+                }
+                GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                floor.name = "JunctionFloor";
+                floor.transform.SetParent(go.transform, false);
+                floor.transform.localPosition = new Vector3(0f, -0.1f, w * 0.5f);
+                floor.transform.localScale = new Vector3(w, 0.2f, w);
+                floor.GetComponent<Renderer>().sharedMaterial = _junctionMat;
+            }
+            GameObject wall = new GameObject("DeadEndWall");
+            wall.transform.SetParent(go.transform, false);
+            wall.transform.localPosition = new Vector3(0f, 2f, w + 0.5f);
+            var wallCol = wall.AddComponent<BoxCollider>();
+            wallCol.size = new Vector3(w + 4f, 4f, 1f);
+            wall.AddComponent<DreamDeadEnd>();
+
+            int flank = -dir;
+            PlaceJunctionHouse(go.transform, chunk, new Vector3(0f, 0f, w + 6f), -90f);
+            PlaceJunctionHouse(go.transform, chunk, new Vector3(flank * 12f, 0f, w + 6f), -90f);
+            PlaceJunctionHouse(go.transform, chunk, new Vector3(flank * 10.5f, 0f, w * 0.5f), flank > 0 ? 0f : 180f);
+
+            GameObject pivot = new GameObject("Pivot");
+            pivot.transform.SetParent(go.transform, false);
+            pivot.transform.localPosition = new Vector3(0f, 0f, w * 0.5f);
+
+            GameObject zoneGo = new GameObject("TurnZone");
+            zoneGo.transform.SetParent(go.transform, false);
+            zoneGo.transform.localPosition = new Vector3(0f, 1.5f, (w - turnApproachDistance) * 0.5f);
+            var zoneCol = zoneGo.AddComponent<BoxCollider>();
+            zoneCol.isTrigger = true;
+            zoneCol.size = new Vector3(w, 4f, w + turnApproachDistance);
+            var zone = zoneGo.AddComponent<DreamTurnZone>();
+            zone.Configure(pivot.transform, dir < 0, dir > 0);
+
+            if (junctionPrefab == null) BuildJunctionSidewalks(go.transform, dir);
+            _nextSpawnPos = go.transform.TransformPoint(new Vector3(dir * w * 0.5f, 0f, w * 0.5f));
+            _nextSpawnRot = _nextSpawnRot * Quaternion.Euler(0f, 90f * dir, 0f);
+            _straightSinceTurn = 0;
+        }
+        private void BuildJunctionSidewalks(Transform parent, int dir)
+        {
+            if (sidewalkPrefab == null) return;
+            var mf = sidewalkPrefab.GetComponentInChildren<MeshFilter>();
+            var mr = sidewalkPrefab.GetComponentInChildren<MeshRenderer>();
+            if (mf == null || mf.sharedMesh == null || mr == null) return;
+
+            Bounds b = mf.sharedMesh.bounds;
+            float w = roadWidth;
+            float halfTotal = Mathf.Max(Mathf.Abs(b.min.x), Mathf.Abs(b.max.x));
+            float sw = Mathf.Clamp(halfTotal - w * 0.5f, 0.5f, 6f); 
+            float h = Mathf.Max(0.05f, b.size.y);
+            float yc = b.center.y;
+            Material mat = mr.sharedMaterial;
+            EnsureFlatCubeMesh(mf.sharedMesh);
+
+            Debug.Log($"[So do via he] rong sw={sw:F2} | cao h={h:F2} | tam y={yc:F2}");
+            int flank = -dir; 
+
+            float flankEdge = flank * (w * 0.5f + sw);
+            float exitEdge = dir * (w * 0.5f);
+            MakeSidewalkSlab(parent, mat,
+                new Vector3((flankEdge + exitEdge) * 0.5f, yc, w + sw * 0.5f),
+                new Vector3(Mathf.Abs(flankEdge - exitEdge), h, sw));
+
+            MakeSidewalkSlab(parent, mat,
+                new Vector3(flank * (w * 0.5f + sw * 0.5f), yc, w * 0.5f),
+                new Vector3(sw, h, w));
+        }
+
+        private void MakeSidewalkSlab(Transform parent, Material mat, Vector3 localPos, Vector3 size)
+        {
+            GameObject slab = new GameObject("JunctionSidewalk");
+            slab.transform.SetParent(parent, false);
+            slab.transform.localPosition = localPos;
+            slab.transform.localScale = size;
+            slab.AddComponent<MeshFilter>().sharedMesh = _flatCubeMesh;
+            slab.AddComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+        private void EnsureFlatCubeMesh(Mesh src)
+        {
+            if (_flatCubeMesh != null) return;
+
+            Mesh cube = Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
+            Vector2 uv = Vector2.zero;
+
+            if (src != null && src.isReadable)
+            {
+                Vector3[] v = src.vertices;
+                Vector2[] u = src.uv;
+                if (u != null && u.Length == v.Length && v.Length > 0)
+                {
+                    int top = 0;
+                    for (int i = 1; i < v.Length; i++) if (v[i].y > v[top].y) top = i;
+                    uv = u[top];
+                }
+            }
+
+            Vector2[] uvs = new Vector2[cube.vertexCount];
+            for (int i = 0; i < uvs.Length; i++) uvs[i] = uv;
+            cube.uv = uvs;
+            _flatCubeMesh = cube;
+        }
+        private void PlaceJunctionHouse(Transform parent, DreamTrackChunk chunk, Vector3 localPos, float rotY)
+        {
+            if (buildingPrefabs == null || buildingPrefabs.Length == 0) return;
+            GameObject prefab = buildingPrefabs[Random.Range(0, buildingPrefabs.Length)];
+            if (prefab == null) return;
+            GameObject house = Instantiate(prefab, parent);
+            house.transform.localPosition = localPos;
+            house.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+            chunk.RegisterSpawnedObject(house);
         }
 
         private void SpawnScenery(Transform chunkTransform, DreamTrackChunk chunk)
@@ -188,7 +351,7 @@ namespace Workaholic.Dream
             if (sidewalkPrefab != null)
             {
                 GameObject sidewalk = Instantiate(sidewalkPrefab, chunkTransform);
-                sidewalk.transform.localPosition = Vector3.zero;
+                sidewalk.transform.localPosition = new Vector3(0f, 0f, chunkLength * 0.5f);
                 sidewalk.transform.localRotation = Quaternion.identity;
                 chunk.RegisterSpawnedObject(sidewalk);
             }
@@ -258,7 +421,7 @@ namespace Workaholic.Dream
                 bool spawnedAnyObstacle = false;
 
                 // Ramp obstacle chance gently with distance
-                float dist = playerTransform != null ? Mathf.Max(0f, playerTransform.position.z) : 0f;
+                float dist = _chunkCounter * chunkLength;
                 float effectiveObstacleChance = Mathf.Lerp(obstacleChance, Mathf.Min(0.88f, obstacleChance + 0.22f), Mathf.Clamp01(dist / 1500f));
 
                 if (Random.value < effectiveObstacleChance)
