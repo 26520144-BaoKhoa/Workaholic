@@ -43,20 +43,23 @@ namespace Workaholic.Dream
 
             if (_playerTransform != null)
             {
-                float dz = transform.position.z - _playerTransform.position.z;
+                Vector3 toObstacle = transform.position - _playerTransform.position;
+                float dz = Vector3.Dot(toObstacle, transform.forward); // khoảng cách theo trục chạy của chính xe này
+                float dist = toObstacle.magnitude;
+
                 if (dz < -25f)
                 {
                     Destroy(gameObject);
                     return;
                 }
-                if (forwardSpeed > 0f && dz <= TRAFFIC_ACTIVATE_DISTANCE && dz >= -10f)
+                if (forwardSpeed > 0f && dist <= TRAFFIC_ACTIVATE_DISTANCE && dz >= -10f)
                 {
-                    transform.Translate(Vector3.forward * (forwardSpeed * Time.deltaTime), Space.World);
+                    transform.Translate(Vector3.forward * (forwardSpeed * Time.deltaTime), Space.Self);
                 }
             }
             else if (forwardSpeed > 0f)
             {
-                transform.Translate(Vector3.forward * (forwardSpeed * Time.deltaTime), Space.World);
+                transform.Translate(Vector3.forward * (forwardSpeed * Time.deltaTime), Space.Self);
             }
         }
 

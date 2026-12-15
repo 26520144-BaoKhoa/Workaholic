@@ -15,13 +15,23 @@ namespace Workaholic.Dream
             if (go != null) _spawnedObjects.Add(go);
         }
 
-        public void ClearChunk(float keepObstaclesAboveZ = float.NegativeInfinity)
+        public void ClearChunk()
+        {
+            ClearChunk(Vector3.zero, Vector3.forward, false);
+        }
+
+        public void ClearChunk(Vector3 playerPos, Vector3 playerForward)
+        {
+            ClearChunk(playerPos, playerForward, true);
+        }
+
+        private void ClearChunk(Vector3 playerPos, Vector3 playerForward, bool keepNearOstacles)
         {
             foreach (var go in _spawnedObjects)
             {
                 if (go == null) continue;
 
-                if (go.GetComponent<DreamObstacle>() != null && go.transform.position.z > keepObstaclesAboveZ)
+                if (keepNearOstacles && go.GetComponent<DreamObstacle>() != null && Vector3.Dot(go.transform.position - playerPos, playerForward) > -15f)
                 {
                     // Vehicle drove ahead of this chunk; detach so it doesn't vanish in front of player
                     go.transform.SetParent(null, true);
