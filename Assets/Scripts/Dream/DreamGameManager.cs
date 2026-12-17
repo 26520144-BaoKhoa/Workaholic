@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -52,6 +52,19 @@ namespace Workaholic.Dream
         private const string MULT_LVL_KEY = "WORKAHOLIC_MULT_LVL";
         private const string MUSIC_VOL_KEY = "WORKAHOLIC_MUSIC_VOL";
         private const string SFX_VOL_KEY = "WORKAHOLIC_SFX_VOL";
+        private const string DODGE_LVL_KEY = "WORKAHOLIC_DODGE_LVL";
+        private const string COINBONUS_LVL_KEY = "WORKAHOLIC_COINBONUS_LVL";
+        private const string POWERUP_LVL_KEY = "WORKAHOLIC_POWERUP_LVL";
+        private const string STARTSHIELD_LVL_KEY = "WORKAHOLIC_STARTSHIELD_LVL";
+
+        private int _dodgeLevel = 1;
+        private int _coinBonusLevel = 1;
+        private int _powerUpLevel = 1;
+        private int _startShieldLevel = 1;
+        public int DodgeLevel => _dodgeLevel;
+        public int CoinBonusLevel => _coinBonusLevel;
+        public int PowerUpLevel => _powerUpLevel;
+        public int StartShieldLevel => _startShieldLevel;
 
         public event Action<GameState> OnStateChanged;
         public event Action<int> OnScoreUpdated;
@@ -77,6 +90,10 @@ namespace Workaholic.Dream
             MagnetLevel = Mathf.Clamp(PlayerPrefs.GetInt(MAGNET_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
             NitroLevel = Mathf.Clamp(PlayerPrefs.GetInt(NITRO_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
             MultiplierLevel = Mathf.Clamp(PlayerPrefs.GetInt(MULT_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
+            _dodgeLevel = Mathf.Clamp(PlayerPrefs.GetInt(DODGE_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
+            _coinBonusLevel = Mathf.Clamp(PlayerPrefs.GetInt(COINBONUS_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
+            _powerUpLevel = Mathf.Clamp(PlayerPrefs.GetInt(POWERUP_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
+            _startShieldLevel = Mathf.Clamp(PlayerPrefs.GetInt(STARTSHIELD_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
             MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(MUSIC_VOL_KEY, 0.6f));
             SfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SFX_VOL_KEY, 0.85f));
         }
@@ -124,7 +141,35 @@ namespace Workaholic.Dream
             PlayerPrefs.Save();
             return true;
         }
+        public float GetDodgeChance() => (_dodgeLevel - 1) * 0.05f;           // tối đa 20%
+        public float GetCoinBonus() => 1f + (_coinBonusLevel - 1) * 0.2f;     // x1.0 → x1.8
+        public float GetPowerUpMultiplier() => 1f + (_powerUpLevel - 1) * 0.25f;
+        public float GetStartShieldChance() => (_startShieldLevel - 1) * 0.2f; // tối đa 80%
 
+        private bool TryUpgradeLevel(ref int level, string key)
+        {
+            if (level >= MAX_UPGRADE_LEVEL) return false;
+            int cost = GetUpgradeCost(level);
+            if (TotalCoins < cost) return false;
+            TotalCoins -= cost;
+            level++;
+            PlayerPrefs.SetInt(TOTAL_COINS_KEY, TotalCoins);
+            PlayerPrefs.SetInt(key, level);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        public bool TryUpgradeDodge() => TryUpgradeLevel(ref _dodgeLevel, DODGE_LVL_KEY);
+        public bool TryUpgradeCoinBonus() => TryUpgradeLevel(ref _coinBonusLevel, COINBONUS_LVL_KEY);
+        public bool TryUpgradePowerUp() => TryUpgradeLevel(ref _powerUpLevel, POWERUP_LVL_KEY);
+        public bool TryUpgradeStartShield() => TryUpgradeLevel(ref _startShieldLevel, STARTSHIELD_LVL_KEY);
+
+        private System.Collections.IEnumerator GiveStartingShield()
+        {
+            yield return null; // chờ nhân vật chạy xong Start()
+            if (player != null && UnityEngine.Random.value < GetStartShieldChance())
+                player.ActivateShield();
+        }
         public void SetMusicVolume(float vol)
         {
             MusicVolume = Mathf.Clamp01(vol);
@@ -201,7 +246,7 @@ namespace Workaholic.Dream
             {
                 if (player != null)
                 {
-                    float distance = Mathf.Max(0f, player.transform.position.z - _startZ);
+                    float distance = player.DistanceTravelled;
                     int rawDist = Mathf.FloorToInt(distance);
                     if (rawDist >= _nextMilestone)
                     {
@@ -260,6 +305,7 @@ namespace Workaholic.Dream
             }
             Time.timeScale = 1f;
             SetState(GameState.Playing);
+            StartCoroutine(GiveStartingShield());
             ApplyAudioVolumes();
         }
 
@@ -297,6 +343,7 @@ namespace Workaholic.Dream
             }
 
             // Save total coins & highscore
+            CoinsCollected = Mathf.RoundToInt(CoinsCollected * GetCoinBonus());
             TotalCoins += CoinsCollected;
             PlayerPrefs.SetInt(TOTAL_COINS_KEY, TotalCoins);
 

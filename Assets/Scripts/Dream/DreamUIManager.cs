@@ -71,6 +71,18 @@ namespace Workaholic.Dream
         [SerializeField] private TMP_Text multiplierLevelText;
         [SerializeField] private TMP_Text multiplierCostText;
         [SerializeField] private Button upgradeMultiplierButton;
+        [SerializeField] private TMP_Text dodgeLevelText;
+        [SerializeField] private TMP_Text dodgeCostText;
+        [SerializeField] private Button upgradeDodgeButton;
+        [SerializeField] private TMP_Text coinBonusLevelText;
+        [SerializeField] private TMP_Text coinBonusCostText;
+        [SerializeField] private Button upgradeCoinBonusButton;
+        [SerializeField] private TMP_Text powerUpLevelText;
+        [SerializeField] private TMP_Text powerUpCostText;
+        [SerializeField] private Button upgradePowerUpButton;
+        [SerializeField] private TMP_Text startShieldLevelText;
+        [SerializeField] private TMP_Text startShieldCostText;
+        [SerializeField] private Button upgradeStartShieldButton;
         [SerializeField] private Button shopCloseButton;
 
         [Header("Settings Elements")]
@@ -115,6 +127,10 @@ namespace Workaholic.Dream
             if (upgradeMagnetButton != null) upgradeMagnetButton.onClick.AddListener(OnUpgradeMagnet);
             if (upgradeNitroButton != null) upgradeNitroButton.onClick.AddListener(OnUpgradeNitro);
             if (upgradeMultiplierButton != null) upgradeMultiplierButton.onClick.AddListener(OnUpgradeMultiplier);
+            if (upgradeDodgeButton != null) upgradeDodgeButton.onClick.AddListener(OnUpgradeDodge);
+            if (upgradeCoinBonusButton != null) upgradeCoinBonusButton.onClick.AddListener(OnUpgradeCoinBonus);
+            if (upgradePowerUpButton != null) upgradePowerUpButton.onClick.AddListener(OnUpgradePowerUp);
+            if (upgradeStartShieldButton != null) upgradeStartShieldButton.onClick.AddListener(OnUpgradeStartShield);
             if (shopCloseButton != null) shopCloseButton.onClick.AddListener(CloseShop);
 
             if (musicSlider != null) musicSlider.onValueChanged.AddListener(OnMusicVolumeChanged);
@@ -393,6 +409,10 @@ namespace Workaholic.Dream
             UpdateUpgradeRow(magnetLevelText, magnetCostText, upgradeMagnetButton, "NAM CHÂM", gm.MagnetLevel, gm.GetUpgradeCost(gm.MagnetLevel), gm.TotalCoins);
             UpdateUpgradeRow(nitroLevelText, nitroCostText, upgradeNitroButton, "NITRO", gm.NitroLevel, gm.GetUpgradeCost(gm.NitroLevel), gm.TotalCoins);
             UpdateUpgradeRow(multiplierLevelText, multiplierCostText, upgradeMultiplierButton, "HỆ SỐ ĐIỂM", gm.MultiplierLevel, gm.GetUpgradeCost(gm.MultiplierLevel), gm.TotalCoins);
+            UpdateUpgradeRow(dodgeLevelText, dodgeCostText, upgradeDodgeButton, $"NÉ {gm.GetDodgeChance() * 100f:0}%", gm.DodgeLevel, gm.GetUpgradeCost(gm.DodgeLevel), gm.TotalCoins);
+            UpdateUpgradeRow(coinBonusLevelText, coinBonusCostText, upgradeCoinBonusButton, $"HỆ SỐ XU +{(gm.GetCoinBonus() - 1f) * 100f:0}%", gm.CoinBonusLevel, gm.GetUpgradeCost(gm.CoinBonusLevel), gm.TotalCoins);
+            UpdateUpgradeRow(powerUpLevelText, powerUpCostText, upgradePowerUpButton, $"VẬT PHẨM +{(gm.GetPowerUpMultiplier() - 1f) * 100f:0}%", gm.PowerUpLevel, gm.GetUpgradeCost(gm.PowerUpLevel), gm.TotalCoins);
+            UpdateUpgradeRow(startShieldLevelText, startShieldCostText, upgradeStartShieldButton, $"KHIÊN ĐẦU VÁN {gm.GetStartShieldChance() * 100f:0}%", gm.StartShieldLevel, gm.GetUpgradeCost(gm.StartShieldLevel), gm.TotalCoins);
         }
 
         private void UpdateUpgradeRow(TMP_Text lvlText, TMP_Text costText, Button btn, string label, int level, int cost, int coins)
@@ -416,7 +436,22 @@ namespace Workaholic.Dream
         {
             if (DreamGameManager.Instance != null && DreamGameManager.Instance.TryUpgradeMultiplier()) RefreshShopUI();
         }
-
+        private void OnUpgradeDodge()
+        {
+            if (DreamGameManager.Instance != null && DreamGameManager.Instance.TryUpgradeDodge()) RefreshShopUI();
+        }
+        private void OnUpgradeCoinBonus()
+        {
+            if (DreamGameManager.Instance != null && DreamGameManager.Instance.TryUpgradeCoinBonus()) RefreshShopUI();
+        }
+        private void OnUpgradePowerUp()
+        {
+            if (DreamGameManager.Instance != null && DreamGameManager.Instance.TryUpgradePowerUp()) RefreshShopUI();
+        }
+        private void OnUpgradeStartShield()
+        {
+            if (DreamGameManager.Instance != null && DreamGameManager.Instance.TryUpgradeStartShield()) RefreshShopUI();
+        }
         public void OpenSettings()
         {
             if (settingsScreen != null) settingsScreen.SetActive(true);
