@@ -12,9 +12,11 @@ namespace Workaholic.Dream
 
         private Vector3 _startLocalPos;
         private bool _isCollected;
+        private bool _isBeingPulled;
         private Transform _playerTransform;
         private DreamPlayerController _player;
-        private const float MAGNET_ATTRACT_SPEED = 22f;
+        private const float MAGNET_PULL_RADIUS = 18f;
+        private const float MIN_MAGNET_ATTRACT_SPEED = 36f;
 
         private void Start()
         {
@@ -31,35 +33,51 @@ namespace Workaholic.Dream
         {
             if (_isCollected) return;
 
+            if (_player == null)
+            {
+                var found = FindFirstObjectByType<DreamPlayerController>();
+                if (found != null)
+                {
+                    _player = found;
+                    _playerTransform = found.transform;
+                }
+            }
+
             // Constant rotation
             transform.Rotate(Vector3.up, rotateSpeed * Time.deltaTime, Space.World);
 
-            // Gentle hover
-            float newY = _startLocalPos.y + Mathf.Sin(Time.time * floatSpeed) * floatHeight;
-            transform.localPosition = new Vector3(_startLocalPos.x, newY, _startLocalPos.z);
-
             // Check if player magnet is active and within range
-            if (_player != null && _player.IsMagnetActive && _playerTransform != null)
+            if (_player != null && !_player.IsDead && _player.IsMagnetActive && _playerTransform != null)
             {
-                float distSq = (transform.position - _playerTransform.position).sqrMagnitude;
-                if (distSq < 14f * 14f) // 14 meter magnet pull radius
+                Vector3 targetPos = _playerTransform.position + Vector3.up * 0.85f;
+                float distSq = (transform.position - targetPos).sqrMagnitude;
+                if (_isBeingPulled || distSq <= MAGNET_PULL_RADIUS * MAGNET_PULL_RADIUS)
                 {
-                    Vector3 targetPos = _playerTransform.position + Vector3.up * 0.8f;
-                    transform.position = Vector3.MoveTowards(transform.position, targetPos, MAGNET_ATTRACT_SPEED * Time.deltaTime);
+                    _isBeingPulled = true;
+                    float pullSpeed = Mathf.Max(MIN_MAGNET_ATTRACT_SPEED, _player.CurrentSpeed * (_player.IsNitroActive ? 2.4f : 2.0f) + 12f);
+                    transform.position = Vector3.MoveTowards(transform.position, targetPos, pullSpeed * Time.deltaTime);
 
-                    if (distSq < 1.2f)
+                    if ((transform.position - targetPos).sqrMagnitude <= 1.35f * 1.35f)
                     {
                         Collect();
                         _player.NotifyCoinCollected(1);
                     }
+                    return;
                 }
             }
+
+            // Gentle hover (only when not being pulled by magnet)
+            float newY = _startLocalPos.y + Mathf.Sin(Time.time * floatSpeed) * floatHeight;
+            transform.localPosition = new Vector3(_startLocalPos.x, newY, _startLocalPos.z);
         }
 
         public void Collect()
         {
             if (_isCollected) return;
             _isCollected = true;
+
+            var cols = GetComponentsInChildren<Collider>();
+            for (int i = 0; i < cols.Length; i++) cols[i].enabled = false;
 
             if (collectEffectPrefab != null)
             {
@@ -75,23 +93,19 @@ namespace Workaholic.Dream
 
         private void SpawnCollectBurst()
         {
-            var burstGo = new GameObject("CoinBurstFX");
-            burstGo.transform.position = transform.position;
-            var ps = burstGo.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.duration = 0.4f;
-            main.loop = false;
-            main.startLifetime = 0.35f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.24f);
-            main.startColor = new Color(1f, 0.88f, 0.2f, 1f);
-            var emission = ps.emission;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 8) });
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.2f;
-            Destroy(burstGo, 0.6f);
+            DreamVfxHelper.SpawnBurst(
+                transform.position + Vector3.up * 0.25f,
+                new Color(1f, 0.95f, 0.45f, 1f),
+                new Color(1f, 0.72f, 0.1f, 1f),
+                count: 10,
+                minSpeed: 3f,
+                maxSpeed: 6.5f,
+                minSize: 0.12f,
+                maxSize: 0.26f,
+                lifetime: 0.35f,
+                additive: true,
+                gravity: 0.4f
+            );
         }
     }
 }
