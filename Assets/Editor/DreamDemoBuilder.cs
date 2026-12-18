@@ -569,12 +569,15 @@ namespace Workaholic.Editor
             var shopCoins = CreateText("ShopTotalCoins", shopT, "TỔNG XU: 0", 40, TextAlignmentOptions.Center, fontAsset);
             SetRect(shopCoins.GetComponent<RectTransform>(), new Vector2(0.5f, 0.70f), new Vector2(0.5f, 0.70f), Vector2.zero, new Vector2(600f, 60f));
 
-            CreateUpgradeRow(shopT, "MagnetRow", 0.57f, fontAsset, out TMP_Text magLvl, out TMP_Text magCost, out Button magBtn);
-            CreateUpgradeRow(shopT, "NitroRow", 0.45f, fontAsset, out TMP_Text nitLvl, out TMP_Text nitCost, out Button nitBtn);
-            CreateUpgradeRow(shopT, "MultiplierRow", 0.33f, fontAsset, out TMP_Text mulLvl, out TMP_Text mulCost, out Button mulBtn);
+            CreateUpgradeRow(shopT, "MagnetRow", 0.62f, fontAsset, out TMP_Text magLvl, out TMP_Text magCost, out Button magBtn);
+            CreateUpgradeRow(shopT, "NitroRow", 0.54f, fontAsset, out TMP_Text nitLvl, out TMP_Text nitCost, out Button nitBtn);
+            CreateUpgradeRow(shopT, "MultiplierRow", 0.46f, fontAsset, out TMP_Text mulLvl, out TMP_Text mulCost, out Button mulBtn);
+            CreateUpgradeRow(shopT, "DodgeRow", 0.38f, fontAsset, out TMP_Text dodgeLvl, out TMP_Text dodgeCost, out Button dodgeBtn);
+            CreateUpgradeRow(shopT, "CoinBonusRow", 0.30f, fontAsset, out TMP_Text coinBonusLvl, out TMP_Text coinBonusCost, out Button coinBonusBtn);
+            CreateUpgradeRow(shopT, "PowerUpRow", 0.22f, fontAsset, out TMP_Text powerUpLvl, out TMP_Text powerUpCost, out Button powerUpBtn);
+            CreateUpgradeRow(shopT, "StartShieldRow", 0.14f, fontAsset, out TMP_Text startShieldLvl, out TMP_Text startShieldCost, out Button startShieldBtn);
 
-            var shopCloseBtn = CreateButton("ShopCloseButton", shopT, "ĐÓNG", new Vector2(0.5f, 0.18f), new Vector2(0.5f, 0.18f), Vector2.zero, new Vector2(360f, 90f), new Color(0.85f, 0.25f, 0.25f), 38, fontAsset);
-            shopGo.SetActive(false);
+            var shopCloseBtn = CreateButton("ShopCloseButton", shopT, "ĐÓNG", new Vector2(0.5f, 0.065f), new Vector2(0.5f, 0.065f), Vector2.zero, new Vector2(360f, 90f), new Color(0.85f, 0.25f, 0.25f), 38, fontAsset);
 
             // ================= 6. SETTINGS SCREEN =================
             var settingsGo = CreateUIElement("SettingsScreen", canvasGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

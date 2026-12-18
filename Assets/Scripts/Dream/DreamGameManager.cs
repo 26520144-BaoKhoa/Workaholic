@@ -524,7 +524,28 @@ namespace Workaholic.Dream
             Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
+        public void GoToStartScreen()
+        {
+            Time.timeScale = 1f;
+            CurrentScore = 0;
+            CoinsCollected = 0;
+            IsNewHighScore = false;
+            _gameOverScheduled = false;
+            _revivesUsed = 0;
+            _nextMilestone = 500;
 
+            if (player != null)
+            {
+                player.enabled = false;
+                player.ResetPlayer(Vector3.zero);
+            }
+            if (trackSpawner != null)
+            {
+                trackSpawner.ResetSpawner();
+            }
+
+            SetState(GameState.StartScreen);
+        }
         private void SetState(GameState newState)
         {
             CurrentState = newState;
