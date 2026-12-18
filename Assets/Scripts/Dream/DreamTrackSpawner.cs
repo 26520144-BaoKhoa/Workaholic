@@ -124,7 +124,7 @@ namespace Workaholic.Dream
             // Check if player has moved forward enough to spawn next chunk
             Vector3 playerPos = playerTransform.position;
             int guard = 0;
-            while ((_activeChunks.Count < maxActiveChunks || Vector3.Distance(_nextSpawnPos, playerPos) < (initialChunks - 1) * chunkLength) && guard++ < 32)
+            while (_activeChunks.Count < maxActiveChunks && guard++ < 32)
             {
                 SpawnChunk(false);
             }
