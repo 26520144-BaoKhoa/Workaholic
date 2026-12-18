@@ -64,6 +64,10 @@ namespace Workaholic.Dream
         private const string COINBONUS_LVL_KEY = "WORKAHOLIC_COINBONUS_LVL";
         private const string POWERUP_LVL_KEY = "WORKAHOLIC_POWERUP_LVL";
         private const string STARTSHIELD_LVL_KEY = "WORKAHOLIC_STARTSHIELD_LVL";
+        private const string SELECTED_SKIN_KEY = "WORKAHOLIC_SELECTED_SKIN";
+        private const string SKIN_UNLOCKED_PREFIX = "WORKAHOLIC_SKIN_UNLOCKED_";
+
+        public int SelectedSkinIndex { get; private set; }
 
         private int _dodgeLevel = 1;
         private int _coinBonusLevel = 1;
@@ -104,6 +108,61 @@ namespace Workaholic.Dream
             _startShieldLevel = Mathf.Clamp(PlayerPrefs.GetInt(STARTSHIELD_LVL_KEY, 1), 1, MAX_UPGRADE_LEVEL);
             MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(MUSIC_VOL_KEY, 0.6f));
             SfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SFX_VOL_KEY, 0.85f));
+            SelectedSkinIndex = Mathf.Max(0, PlayerPrefs.GetInt(SELECTED_SKIN_KEY, 0));
+        }
+
+        private DreamPlayerController ResolvePlayer()
+        {
+            if (player == null) player = FindFirstObjectByType<DreamPlayerController>();
+            return player;
+        }
+
+        public int GetSkinCount()
+        {
+            var p = ResolvePlayer();
+            return p != null ? p.GetSkinCount() : 0;
+        }
+
+        public DreamPlayerController.CharacterSkinOption GetSkinOption(int index)
+        {
+            var p = ResolvePlayer();
+            return p != null ? p.GetSkinOption(index) : default;
+        }
+
+        public bool IsSkinUnlocked(int index)
+        {
+            if (index <= 0) return true;
+            var opt = GetSkinOption(index);
+            if (opt.cost <= 0) return true;
+            string key = SKIN_UNLOCKED_PREFIX + (string.IsNullOrEmpty(opt.id) ? index.ToString() : opt.id);
+            return PlayerPrefs.GetInt(key, 0) == 1;
+        }
+
+        public bool TrySelectOrBuySkin(int index)
+        {
+            int count = GetSkinCount();
+            if (index < 0 || index >= count) return false;
+
+            var opt = GetSkinOption(index);
+            if (!IsSkinUnlocked(index))
+            {
+                if (TotalCoins < opt.cost) return false;
+                TotalCoins -= opt.cost;
+                PlayerPrefs.SetInt(TOTAL_COINS_KEY, TotalCoins);
+                string key = SKIN_UNLOCKED_PREFIX + (string.IsNullOrEmpty(opt.id) ? index.ToString() : opt.id);
+                PlayerPrefs.SetInt(key, 1);
+            }
+
+            SelectedSkinIndex = index;
+            PlayerPrefs.SetInt(SELECTED_SKIN_KEY, SelectedSkinIndex);
+            PlayerPrefs.Save();
+
+            var p = ResolvePlayer();
+            if (p != null)
+            {
+                p.ApplySkin(SelectedSkinIndex);
+            }
+            return true;
         }
 
         public float GetMagnetDuration() => 8f + (MagnetLevel - 1) * 2f;
@@ -221,6 +280,7 @@ namespace Workaholic.Dream
                 player.OnCoinCollected += AddCoins;
                 player.OnPlayerCrashed += HandlePlayerCrashed;
                 player.OnReviveShockwave += HandleReviveShockwave;
+                player.ApplySkin(SelectedSkinIndex);
                 _startZ = player.transform.position.z;
                 player.enabled = false; // Freeze until Start
             }

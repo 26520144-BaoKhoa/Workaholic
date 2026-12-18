@@ -72,6 +72,19 @@ namespace Workaholic.Dream
         private DreamTurnZone _currentTurnZone;
         private int _queuedTurn;
 
+        [Serializable]
+        public struct CharacterSkinOption
+        {
+            public string id;
+            public string displayName;
+            public int cost;
+            public Color accentColor;
+            public GameObject prefab;
+        }
+
+        [Header("Character Skins")]
+        [SerializeField] private CharacterSkinOption[] characterSkins;
+
         // Cached defaults for clean reset after crash
         private Transform _riderOriginalParent;
         private Vector3 _riderInitialLocalPos;
@@ -82,6 +95,8 @@ namespace Workaholic.Dream
         private Coroutine _crashCoroutine;
         private Coroutine _reviveCoroutine;
         private bool _cachedVisualDefaults;
+        private int _appliedSkinIndex = -1;
+        private Vector3 _riderInitialLocalScale = Vector3.one;
         private float _speedBeforeCrash;
         private float _reviveInvincibleTimer;
 
@@ -122,6 +137,112 @@ namespace Workaholic.Dream
             CurrentSpeed = startSpeed;
             _targetX = 0f;
             _laneAnchor = transform.position;
+            EnsureDefaultSkins();
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            EnsureDefaultSkins();
+        }
+#endif
+
+        private void EnsureDefaultSkins()
+        {
+            if (characterSkins != null && characterSkins.Length >= 6)
+            {
+                bool allAssigned = true;
+                for (int i = 0; i < characterSkins.Length; i++)
+                {
+                    if (characterSkins[i].prefab == null) { allAssigned = false; break; }
+                }
+                if (allAssigned) return;
+            }
+
+            var defs = new[]
+            {
+                ("normal", "Bình Thường", 0, new Color(0.85f, 0.35f, 0.72f), "Assets/_Project/Assets/Models/Decorations/Driver/Normal human/Normal human.prefab"),
+                ("shipper", "Shipper Công Nghệ", 100, new Color(0.15f, 0.78f, 0.38f), "Assets/_Project/Assets/Models/Decorations/Driver/Shipper/Shipper.prefab"),
+                ("fullface", "Mũ Fullface", 200, new Color(0.22f, 0.65f, 0.95f), "Assets/_Project/Assets/Models/Decorations/Driver/Full face helmet/Full face helmet.prefab"),
+                ("grandpa", "Ông Nội Bá Đạo", 300, new Color(0.95f, 0.65f, 0.25f), "Assets/_Project/Assets/Models/Decorations/Driver/Grandpa/Grandpa.prefab"),
+                ("racingboy", "Racing Boy", 450, new Color(0.95f, 0.28f, 0.22f), "Assets/_Project/Assets/Models/Decorations/Driver/Racing boy/Racing boy.prefab"),
+                ("ninjalead", "Ninja Lead", 600, new Color(0.55f, 0.35f, 0.95f), "Assets/_Project/Assets/Models/Decorations/Driver/Ninja Lead/Ninja Lead.prefab")
+            };
+
+            if (characterSkins == null || characterSkins.Length != defs.Length)
+            {
+                characterSkins = new CharacterSkinOption[defs.Length];
+            }
+
+            for (int i = 0; i < defs.Length; i++)
+            {
+                characterSkins[i].id = defs[i].Item1;
+                characterSkins[i].displayName = defs[i].Item2;
+                characterSkins[i].cost = defs[i].Item3;
+                characterSkins[i].accentColor = defs[i].Item4;
+#if UNITY_EDITOR
+                if (characterSkins[i].prefab == null)
+                {
+                    characterSkins[i].prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(defs[i].Item5);
+                }
+#endif
+            }
+        }
+
+        public int GetSkinCount()
+        {
+            EnsureDefaultSkins();
+            return characterSkins != null ? characterSkins.Length : 0;
+        }
+
+        public CharacterSkinOption GetSkinOption(int index)
+        {
+            EnsureDefaultSkins();
+            if (characterSkins == null || characterSkins.Length == 0) return default;
+            int idx = Mathf.Clamp(index, 0, characterSkins.Length - 1);
+            return characterSkins[idx];
+        }
+
+        public void ApplySkin(int index)
+        {
+            EnsureDefaultSkins();
+            CacheVisualDefaults();
+            if (characterSkins == null || characterSkins.Length == 0) return;
+
+            int idx = Mathf.Clamp(index, 0, characterSkins.Length - 1);
+            if (idx == 0 && _appliedSkinIndex < 0 && riderVisual != null)
+            {
+                _appliedSkinIndex = 0;
+                return;
+            }
+            if (_appliedSkinIndex == idx && riderVisual != null) return;
+
+            GameObject prefab = characterSkins[idx].prefab;
+            if (prefab == null) return;
+
+            Transform parent = _riderOriginalParent != null ? _riderOriginalParent : (bikeVisual != null ? bikeVisual : transform);
+            Vector3 localPos = _riderInitialLocalPos;
+            Quaternion localRot = _riderInitialLocalRot;
+            Vector3 localScale = _riderInitialLocalScale;
+
+            if (riderVisual != null)
+            {
+                Destroy(riderVisual.gameObject);
+            }
+
+            GameObject newRider = Instantiate(prefab, parent);
+            newRider.name = "Rider";
+            newRider.transform.localPosition = localPos;
+            newRider.transform.localRotation = localRot;
+            newRider.transform.localScale = localScale;
+
+            var cols = newRider.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++) cols[i].enabled = false;
+
+            riderVisual = newRider.transform;
+            _riderOriginalParent = parent;
+            _riderAnimator = newRider.GetComponentInChildren<Animator>();
+            _appliedSkinIndex = idx;
         }
 
         private void Start()
@@ -143,11 +264,16 @@ namespace Workaholic.Dream
                 _bikeInitialLocalPos = bikeVisual.localPosition;
                 _bikeInitialLocalRot = bikeVisual.localRotation;
             }
+            if (riderVisual == null && bikeVisual != null)
+            {
+                riderVisual = bikeVisual.Find("Rider");
+            }
             if (riderVisual != null)
             {
                 _riderOriginalParent = riderVisual.parent;
                 _riderInitialLocalPos = riderVisual.localPosition;
                 _riderInitialLocalRot = riderVisual.localRotation;
+                _riderInitialLocalScale = riderVisual.localScale;
                 _riderAnimator = riderVisual.GetComponentInChildren<Animator>();
             }
             _cachedVisualDefaults = true;
