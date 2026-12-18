@@ -10,6 +10,7 @@ namespace Workaholic.Dream
         StartScreen,
         Playing,
         Paused,
+        RevivePrompt,
         GameOver
     }
 
@@ -41,8 +42,15 @@ namespace Workaholic.Dream
         public float SfxVolume { get; private set; } = 0.85f;
         public bool IsNewHighScore { get; private set; }
 
+        [Header("Revive Settings")]
+        [SerializeField] private int maxRevivesPerRun = 3;
+        [SerializeField] private int baseReviveCoinCost = 50;
+        [SerializeField] private float reviveCountdownSeconds = 5f;
+
         private float _startZ;
         private int _nextMilestone = 500;
+        private int _revivesUsed;
+        private bool _gameOverScheduled;
         private const int MAX_UPGRADE_LEVEL = 5;
 
         private const string HIGH_SCORE_KEY = "WORKAHOLIC_HIGHSCORE";
@@ -211,7 +219,8 @@ namespace Workaholic.Dream
             if (player != null)
             {
                 player.OnCoinCollected += AddCoins;
-                player.OnPlayerCrashed += TriggerGameOver;
+                player.OnPlayerCrashed += HandlePlayerCrashed;
+                player.OnReviveShockwave += HandleReviveShockwave;
                 _startZ = player.transform.position.z;
                 player.enabled = false; // Freeze until Start
             }
@@ -244,7 +253,7 @@ namespace Workaholic.Dream
             }
             else if (CurrentState == GameState.Playing)
             {
-                if (player != null)
+                if (player != null && !player.IsDead)
                 {
                     float distance = player.DistanceTravelled;
                     int rawDist = Mathf.FloorToInt(distance);
@@ -297,6 +306,8 @@ namespace Workaholic.Dream
             CurrentScore = 0;
             CoinsCollected = 0;
             IsNewHighScore = false;
+            _gameOverScheduled = false;
+            _revivesUsed = 0;
             _nextMilestone = 500;
             if (player != null)
             {
@@ -329,6 +340,93 @@ namespace Workaholic.Dream
         {
             CoinsCollected += amount;
             OnCoinUpdated?.Invoke(CoinsCollected);
+        }
+
+        private void HandlePlayerCrashed()
+        {
+            if (CurrentState == GameState.GameOver || _gameOverScheduled) return;
+            _gameOverScheduled = true;
+
+            if (cameraController != null)
+            {
+                cameraController.Shake(0.55f, 0.45f);
+            }
+
+            StartCoroutine(DelayedGameOverCoroutine());
+        }
+
+        private void HandleReviveShockwave()
+        {
+            if (cameraController != null)
+            {
+                cameraController.Shake(0.42f, 0.42f);
+            }
+        }
+
+        public int GetReviveCoinCost() => baseReviveCoinCost * (_revivesUsed + 1);
+
+        public bool CanAffordReviveCoins() => (TotalCoins + CoinsCollected) >= GetReviveCoinCost();
+
+        private bool TrySpendReviveCoins(int cost)
+        {
+            if (TotalCoins + CoinsCollected < cost) return false;
+
+            int fromTotal = Mathf.Min(TotalCoins, cost);
+            TotalCoins -= fromTotal;
+            int remaining = cost - fromTotal;
+            if (remaining > 0)
+            {
+                CoinsCollected = Mathf.Max(0, CoinsCollected - remaining);
+                OnCoinUpdated?.Invoke(CoinsCollected);
+            }
+
+            PlayerPrefs.SetInt(TOTAL_COINS_KEY, TotalCoins);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        private System.Collections.IEnumerator DelayedGameOverCoroutine()
+        {
+            yield return new WaitForSeconds(1.1f);
+            _gameOverScheduled = false;
+
+            if (player != null && uiManager != null && _revivesUsed < maxRevivesPerRun)
+            {
+                SetState(GameState.RevivePrompt);
+                uiManager.ShowRevivePrompt(
+                    GetReviveCoinCost(),
+                    CanAffordReviveCoins(),
+                    reviveCountdownSeconds,
+                    ReviveWithAd,
+                    ReviveWithCoins,
+                    TriggerGameOver
+                );
+            }
+            else
+            {
+                TriggerGameOver();
+            }
+        }
+
+        public void ReviveWithAd()
+        {
+            if (CurrentState != GameState.RevivePrompt || player == null || player.IsReviving) return;
+            PerformRevive();
+        }
+
+        public void ReviveWithCoins()
+        {
+            if (CurrentState != GameState.RevivePrompt || player == null || player.IsReviving) return;
+            if (!TrySpendReviveCoins(GetReviveCoinCost())) return;
+            PerformRevive();
+        }
+
+        private void PerformRevive()
+        {
+            _revivesUsed++;
+            if (uiManager != null) uiManager.HideRevivePrompt();
+            SetState(GameState.Playing);
+            player.Revive();
         }
 
         public void TriggerGameOver()
