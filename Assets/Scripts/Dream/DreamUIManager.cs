@@ -126,6 +126,8 @@ namespace Workaholic.Dream
 
         private void Awake()
         {
+            EnsureMissingUpgradeRows();
+
             if (startButton != null) startButton.onClick.AddListener(OnStartClicked);
             if (shopButton != null) shopButton.onClick.AddListener(OpenShop);
             if (settingsButton != null) settingsButton.onClick.AddListener(OpenSettings);
@@ -133,11 +135,11 @@ namespace Workaholic.Dream
             if (pauseButton != null) pauseButton.onClick.AddListener(OnPauseClicked);
             if (resumeButton != null) resumeButton.onClick.AddListener(OnPauseClicked);
             if (pauseRestartButton != null) pauseRestartButton.onClick.AddListener(OnRestartClicked);
-            if (pauseHomeButton != null) pauseHomeButton.onClick.AddListener(OnRestartClicked);
+            if (pauseHomeButton != null) pauseHomeButton.onClick.AddListener(OnHomeClicked);
             if (pauseSettingsButton != null) pauseSettingsButton.onClick.AddListener(OpenSettings);
 
             if (restartButton != null) restartButton.onClick.AddListener(OnRestartClicked);
-            if (homeButton != null) homeButton.onClick.AddListener(OnRestartClicked);
+            if (homeButton != null) homeButton.onClick.AddListener(OnHomeClicked);
             if (gameOverShopButton != null) gameOverShopButton.onClick.AddListener(OpenShop);
 
             if (upgradeMagnetButton != null) upgradeMagnetButton.onClick.AddListener(OnUpgradeMagnet);
@@ -152,6 +154,91 @@ namespace Workaholic.Dream
             if (musicSlider != null) musicSlider.onValueChanged.AddListener(OnMusicVolumeChanged);
             if (sfxSlider != null) sfxSlider.onValueChanged.AddListener(OnSfxVolumeChanged);
             if (settingsCloseButton != null) settingsCloseButton.onClick.AddListener(CloseSettings);
+        }
+
+        private void EnsureMissingUpgradeRows()
+        {
+            if (shopScreen == null) return;
+
+            if (dodgeLevelText == null || dodgeCostText == null || upgradeDodgeButton == null)
+                CreateRuntimeUpgradeRow("DodgeRow", 0.38f, ref dodgeLevelText, ref dodgeCostText, ref upgradeDodgeButton);
+            if (coinBonusLevelText == null || coinBonusCostText == null || upgradeCoinBonusButton == null)
+                CreateRuntimeUpgradeRow("CoinBonusRow", 0.30f, ref coinBonusLevelText, ref coinBonusCostText, ref upgradeCoinBonusButton);
+            if (powerUpLevelText == null || powerUpCostText == null || upgradePowerUpButton == null)
+                CreateRuntimeUpgradeRow("PowerUpRow", 0.22f, ref powerUpLevelText, ref powerUpCostText, ref upgradePowerUpButton);
+            if (startShieldLevelText == null || startShieldCostText == null || upgradeStartShieldButton == null)
+                CreateRuntimeUpgradeRow("StartShieldRow", 0.14f, ref startShieldLevelText, ref startShieldCostText, ref upgradeStartShieldButton);
+
+            if (shopCloseButton != null)
+            {
+                RectTransform closeRect = shopCloseButton.GetComponent<RectTransform>();
+                closeRect.anchorMin = new Vector2(0.5f, 0.065f);
+                closeRect.anchorMax = new Vector2(0.5f, 0.065f);
+                closeRect.anchoredPosition = Vector2.zero;
+            }
+        }
+
+        private void CreateRuntimeUpgradeRow(
+            string rowName,
+            float anchorY,
+            ref TMP_Text levelText,
+            ref TMP_Text costText,
+            ref Button button)
+        {
+            Transform existing = shopScreen.transform.Find(rowName);
+            if (existing != null)
+            {
+                levelText = existing.GetComponentInChildren<TMP_Text>(true);
+                button = existing.GetComponentInChildren<Button>(true);
+                if (button != null)
+                    costText = button.GetComponentInChildren<TMP_Text>(true);
+                return;
+            }
+
+            var row = new GameObject(rowName, typeof(RectTransform), typeof(Image));
+            row.transform.SetParent(shopScreen.transform, false);
+            RectTransform rowRect = row.GetComponent<RectTransform>();
+            rowRect.anchorMin = new Vector2(0.5f, anchorY);
+            rowRect.anchorMax = new Vector2(0.5f, anchorY);
+            rowRect.pivot = new Vector2(0.5f, 0.5f);
+            rowRect.anchoredPosition = Vector2.zero;
+            rowRect.sizeDelta = new Vector2(840f, 95f);
+            row.GetComponent<Image>().color = new Color(0.14f, 0.17f, 0.24f, 0.95f);
+
+            var levelGo = new GameObject("LevelText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            levelGo.transform.SetParent(row.transform, false);
+            levelText = levelGo.GetComponent<TMP_Text>();
+            levelText.text = "LV 1/5";
+            levelText.fontSize = 32f;
+            levelText.alignment = TextAlignmentOptions.MidlineLeft;
+            RectTransform levelRect = levelGo.GetComponent<RectTransform>();
+            levelRect.anchorMin = new Vector2(0f, 0f);
+            levelRect.anchorMax = new Vector2(0.6f, 1f);
+            levelRect.offsetMin = new Vector2(25f, 0f);
+            levelRect.offsetMax = new Vector2(-30f, 0f);
+
+            var buttonGo = new GameObject("UpgradeBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            buttonGo.transform.SetParent(row.transform, false);
+            RectTransform buttonRect = buttonGo.GetComponent<RectTransform>();
+            buttonRect.anchorMin = new Vector2(0.65f, 0.15f);
+            buttonRect.anchorMax = new Vector2(0.97f, 0.85f);
+            buttonRect.offsetMin = Vector2.zero;
+            buttonRect.offsetMax = Vector2.zero;
+            buttonGo.GetComponent<Image>().color = new Color(0.15f, 0.72f, 0.35f);
+            button = buttonGo.GetComponent<Button>();
+            button.targetGraphic = buttonGo.GetComponent<Image>();
+
+            var costGo = new GameObject("CostText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            costGo.transform.SetParent(buttonGo.transform, false);
+            costText = costGo.GetComponent<TMP_Text>();
+            costText.text = "25 XU";
+            costText.fontSize = 28f;
+            costText.alignment = TextAlignmentOptions.Center;
+            RectTransform costRect = costGo.GetComponent<RectTransform>();
+            costRect.anchorMin = Vector2.zero;
+            costRect.anchorMax = Vector2.one;
+            costRect.offsetMin = Vector2.zero;
+            costRect.offsetMax = Vector2.zero;
         }
 
         private void Start()
@@ -508,6 +595,11 @@ namespace Workaholic.Dream
         private void OnRestartClicked()
         {
             if (DreamGameManager.Instance != null) DreamGameManager.Instance.RestartGame();
+        }
+
+        private void OnHomeClicked()
+        {
+            if (DreamGameManager.Instance != null) DreamGameManager.Instance.GoToStartScreen();
         }
 
         // ================= Revive Prompt UX/UI =================
