@@ -67,6 +67,7 @@ namespace Workaholic.Dream
         private float _magnetTimer;
         private ParticleSystem _exhaustVfx;
         private ParticleSystem _speedLinesVfx;
+        private ParticleSystem _magnetAuraVfx;
         private Vector3 _laneAnchor;
         private DreamTurnZone _currentTurnZone;
         private int _queuedTurn;
@@ -166,15 +167,7 @@ namespace Workaholic.Dream
                 var rend = sphere.GetComponent<Renderer>();
                 if (rend != null)
                 {
-                    var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-                    mat.color = new Color(0.2f, 0.85f, 1f, 0.28f);
-                    mat.SetFloat("_Surface", 1f);
-                    mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                    mat.SetInt("_ZWrite", 0);
-                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                    mat.renderQueue = 3000;
-                    rend.material = mat;
+                    rend.material = DreamVfxHelper.CreateUrpTransparentMaterial(new Color(0.22f, 0.88f, 1f, 0.25f), true);
                 }
                 sphere.SetActive(false);
                 shieldVfx = sphere;
@@ -184,18 +177,24 @@ namespace Workaholic.Dream
             {
                 var nitroGo = new GameObject("NitroFlameVFX");
                 nitroGo.transform.SetParent(parent, false);
-                nitroGo.transform.localPosition = new Vector3(0f, 0.4f, -1.1f);
+                nitroGo.transform.localPosition = new Vector3(0f, 0.38f, -1.1f);
                 var ps = nitroGo.AddComponent<ParticleSystem>();
                 var main = ps.main;
-                main.startLifetime = 0.25f;
-                main.startSpeed = 6f;
-                main.startSize = 0.45f;
-                main.startColor = new Color(1f, 0.45f, 0.1f, 0.95f);
+                main.startLifetime = 0.28f;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 10f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.55f);
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.25f, 1f), new Color(1f, 0.28f, 0.05f, 0.95f));
+                var emission = ps.emission;
+                emission.rateOverTime = 45f;
                 var shape = ps.shape;
                 shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 15f;
-                shape.radius = 0.15f;
+                shape.angle = 16f;
+                shape.radius = 0.14f;
                 shape.rotation = new Vector3(0f, 180f, 0f);
+                var sizeOverLifetime = ps.sizeOverLifetime;
+                sizeOverLifetime.enabled = true;
+                sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+                DreamVfxHelper.ConfigureParticleRenderer(ps, true);
                 nitroGo.SetActive(false);
                 nitroVfx = nitroGo;
             }
@@ -210,16 +209,20 @@ namespace Workaholic.Dream
                 main.playOnAwake = false;
                 main.loop = false;
                 main.startLifetime = 0.45f;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 14f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.2f), new Color(1f, 0.35f, 0.05f));
-                main.gravityModifier = 1.5f;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 15f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.3f);
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.92f, 0.3f), new Color(1f, 0.32f, 0.05f));
+                main.gravityModifier = 1.4f;
                 var emission = sparkVfx.emission;
                 emission.rateOverTime = 0f;
-                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 28) });
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 32) });
                 var shape = sparkVfx.shape;
                 shape.shapeType = ParticleSystemShapeType.Sphere;
                 shape.radius = 0.3f;
+                var sizeOverLifetime = sparkVfx.sizeOverLifetime;
+                sizeOverLifetime.enabled = true;
+                sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+                DreamVfxHelper.ConfigureParticleRenderer(sparkVfx, true);
             }
 
             if (_exhaustVfx == null)
@@ -229,17 +232,21 @@ namespace Workaholic.Dream
                 exGo.transform.localPosition = new Vector3(0.22f, 0.28f, -1.0f);
                 _exhaustVfx = exGo.AddComponent<ParticleSystem>();
                 var main = _exhaustVfx.main;
-                main.startLifetime = 0.45f;
-                main.startSpeed = 2.5f;
-                main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.32f);
-                main.startColor = new Color(0.85f, 0.85f, 0.88f, 0.35f);
+                main.startLifetime = 0.48f;
+                main.startSpeed = 2.6f;
+                main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.38f);
+                main.startColor = new Color(0.85f, 0.85f, 0.9f, 0.35f);
                 var emission = _exhaustVfx.emission;
-                emission.rateOverTime = 14f;
+                emission.rateOverTime = 16f;
                 var shape = _exhaustVfx.shape;
                 shape.shapeType = ParticleSystemShapeType.Cone;
                 shape.angle = 18f;
                 shape.radius = 0.06f;
                 shape.rotation = new Vector3(0f, 180f, 0f);
+                var sizeOverLifetime = _exhaustVfx.sizeOverLifetime;
+                sizeOverLifetime.enabled = true;
+                sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 1.3f));
+                DreamVfxHelper.ConfigureParticleRenderer(_exhaustVfx, false);
             }
 
             if (_speedLinesVfx == null)
@@ -262,6 +269,27 @@ namespace Workaholic.Dream
                 var renderer = slGo.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
                 renderer.lengthScale = 6f;
+                DreamVfxHelper.ConfigureParticleRenderer(_speedLinesVfx, true);
+            }
+
+            if (_magnetAuraVfx == null)
+            {
+                var magGo = new GameObject("MagnetAuraVFX");
+                magGo.transform.SetParent(parent, false);
+                magGo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                _magnetAuraVfx = magGo.AddComponent<ParticleSystem>();
+                var main = _magnetAuraVfx.main;
+                main.startLifetime = 0.55f;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(-2.5f, -1.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.24f);
+                main.startColor = new Color(1f, 0.86f, 0.22f, 0.9f);
+                var emission = _magnetAuraVfx.emission;
+                emission.rateOverTime = 22f;
+                var shape = _magnetAuraVfx.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 1.6f;
+                DreamVfxHelper.ConfigureParticleRenderer(_magnetAuraVfx, true);
+                magGo.SetActive(false);
             }
         }
 
@@ -299,6 +327,7 @@ namespace Workaholic.Dream
 
             if (shieldVfx != null) shieldVfx.SetActive(false);
             if (nitroVfx != null) nitroVfx.SetActive(false);
+            if (_magnetAuraVfx != null) _magnetAuraVfx.gameObject.SetActive(false);
             if (_exhaustVfx != null) _exhaustVfx.Play();
             if (_speedLinesVfx != null) _speedLinesVfx.Play();
 
@@ -432,11 +461,26 @@ namespace Workaholic.Dream
 
         private bool HasReachedPivot(DreamTurnZone zone)
         {
-            return Vector3.Dot(zone.Pivot.position - transform.position, transform.forward) <= 0f;
+            return zone != null && zone.Pivot != null && Vector3.Dot(zone.Pivot.position - transform.position, transform.forward) <= 0f;
         }
+
+        private int PickAutoTurnDir(DreamTurnZone zone)
+        {
+            if (zone == null) return 0;
+            if (zone.AllowLeft && zone.AllowRight) return UnityEngine.Random.value < 0.5f ? -1 : 1;
+            if (zone.AllowLeft) return -1;
+            if (zone.AllowRight) return 1;
+            return 0;
+        }
+
         private void UpdateQueuedTurn()
         {
-            if (_queuedTurn == 0 || _currentTurnZone == null) return;
+            if (_currentTurnZone == null) return;
+            if (IsNitroActive && _queuedTurn == 0)
+            {
+                _queuedTurn = PickAutoTurnDir(_currentTurnZone);
+            }
+            if (_queuedTurn == 0) return;
             if (HasReachedPivot(_currentTurnZone)) ExecuteTurn(_queuedTurn);
         }
         private void ExecuteTurn(int dir)
@@ -482,6 +526,7 @@ namespace Workaholic.Dream
                 if (_magnetTimer <= 0f)
                 {
                     IsMagnetActive = false;
+                    if (_magnetAuraVfx != null) _magnetAuraVfx.gameObject.SetActive(false);
                 }
             }
 
@@ -544,21 +589,41 @@ namespace Workaholic.Dream
 
         private void UpdateVisuals()
         {
+            float speedNorm = Mathf.Clamp01((CurrentSpeed - startSpeed) / (maxSpeed - startSpeed + 0.01f));
+
             if (bikeVisual != null)
             {
-                bikeVisual.localRotation = Quaternion.Euler(0f, 0f, _currentTilt);
+                // Subtle suspension/engine vibration + Nitro wheelie pitch + cornering lean
+                float bob = Mathf.Sin(Time.time * Mathf.Lerp(14f, 26f, speedNorm)) * (IsNitroActive ? 0.025f : 0.012f);
+                float targetPitch = IsNitroActive ? -5.5f : 0f;
+                float targetYaw = -_currentTilt * 0.25f;
+
+                bikeVisual.localPosition = _bikeInitialLocalPos + new Vector3(0f, bob, 0f);
+                Quaternion targetBikeRot = _bikeInitialLocalRot * Quaternion.Euler(targetPitch, targetYaw, _currentTilt);
+                bikeVisual.localRotation = Quaternion.Slerp(bikeVisual.localRotation, targetBikeRot, 14f * Time.deltaTime);
+            }
+
+            if (riderVisual != null && riderVisual.parent == _riderOriginalParent)
+            {
+                // Rider leans into corners and tucks forward during Nitro
+                float riderTuck = IsNitroActive ? 14f : Mathf.Lerp(2f, 6f, speedNorm);
+                float riderLean = _currentTilt * 0.35f;
+                float riderBob = Mathf.Sin(Time.time * 12f) * 0.01f;
+                riderVisual.localPosition = _riderInitialLocalPos + new Vector3(0f, riderBob, 0f);
+                Quaternion targetRiderRot = _riderInitialLocalRot * Quaternion.Euler(riderTuck, 0f, riderLean);
+                riderVisual.localRotation = Quaternion.Slerp(riderVisual.localRotation, targetRiderRot, 12f * Time.deltaTime);
             }
 
             if (HasShield && shieldVfx != null && shieldVfx.activeSelf)
             {
-                float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.04f;
+                float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.05f;
                 shieldVfx.transform.localScale = new Vector3(1.9f * pulse, 1.9f * pulse, 2.6f * pulse);
+                shieldVfx.transform.Rotate(Vector3.up, 45f * Time.deltaTime, Space.Self);
             }
 
             if (_speedLinesVfx != null)
             {
                 var emission = _speedLinesVfx.emission;
-                float speedNorm = Mathf.Clamp01((CurrentSpeed - startSpeed) / (maxSpeed - startSpeed + 0.01f));
                 emission.rateOverTime = IsNitroActive ? 45f : Mathf.Lerp(6f, 24f, speedNorm);
             }
         }
@@ -583,6 +648,14 @@ namespace Workaholic.Dream
             {
                 Debug.Log($"Vao vung re | cho phep trai={turnZone.AllowLeft} phai={turnZone.AllowRight}");
                 _currentTurnZone = turnZone;
+                if (IsNitroActive && _queuedTurn == 0)
+                {
+                    _queuedTurn = PickAutoTurnDir(turnZone);
+                    if (_queuedTurn != 0 && HasReachedPivot(turnZone))
+                    {
+                        ExecuteTurn(_queuedTurn);
+                    }
+                }
                 return;
             }
 
@@ -632,6 +705,15 @@ namespace Workaholic.Dream
             if (hit.gameObject.GetComponent<DreamDeadEnd>() != null)
             {
                 if (_reviveInvincibleTimer > 0f) return;
+                if (IsNitroActive && _currentTurnZone != null)
+                {
+                    int autoDir = _queuedTurn != 0 ? _queuedTurn : PickAutoTurnDir(_currentTurnZone);
+                    if (autoDir != 0)
+                    {
+                        ExecuteTurn(autoDir);
+                        return;
+                    }
+                }
                 CrashAndDie();
                 return;
             }
@@ -657,7 +739,7 @@ namespace Workaholic.Dream
         {
             if (_reviveInvincibleTimer > 0f)
             {
-                if (obstacle != null) obstacle.Smash();
+                if (obstacle != null) obstacle.Smash(transform.position, transform.forward);
                 else Destroy(obstacleGo);
                 return;
             }
@@ -665,14 +747,22 @@ namespace Workaholic.Dream
             // Case 1: Nitro active -> Smash obstacle!
             if (IsNitroActive)
             {
-                if (obstacle != null) obstacle.Smash();
+                if (obstacle != null)
+                {
+                    obstacle.Smash(transform.position, transform.forward);
+                }
                 else
                 {
+                    var cols = obstacleGo.GetComponentsInChildren<Collider>();
+                    for (int i = 0; i < cols.Length; i++) cols[i].enabled = false;
                     var rb = obstacleGo.GetComponent<Rigidbody>();
                     if (rb == null) rb = obstacleGo.AddComponent<Rigidbody>();
                     rb.isKinematic = false;
-                    rb.AddForce(new Vector3(UnityEngine.Random.Range(-5f, 5f), 8f, 15f), ForceMode.Impulse);
-                    Destroy(obstacleGo, 1.5f);
+                    rb.useGravity = true;
+                    rb.AddForce(new Vector3(UnityEngine.Random.Range(-10f, 10f), 16f, 24f), ForceMode.Impulse);
+                    rb.AddTorque(UnityEngine.Random.insideUnitSphere * 40f, ForceMode.Impulse);
+                    DreamVfxHelper.SpawnBurst(obstacleGo.transform.position + Vector3.up * 0.8f, new Color(1f, 0.9f, 0.3f, 1f), new Color(1f, 0.35f, 0.05f, 1f), 18);
+                    Destroy(obstacleGo, 2.0f);
                 }
                 if (sparkVfx != null) sparkVfx.Play();
                 return;
@@ -681,7 +771,7 @@ namespace Workaholic.Dream
             var gmDodge = DreamGameManager.Instance;
             if (gmDodge != null && UnityEngine.Random.value < gmDodge.GetDodgeChance())
             {
-                if (obstacle != null) obstacle.Smash();
+                if (obstacle != null) obstacle.Smash(transform.position, transform.forward);
                 else Destroy(obstacleGo);
                 PlaySfx(powerUpSound, 0.7f);
                 if (sparkVfx != null) sparkVfx.Play();
@@ -692,10 +782,11 @@ namespace Workaholic.Dream
             {
                 HasShield = false;
                 if (shieldVfx != null) shieldVfx.SetActive(false);
-                if (obstacle != null) obstacle.Smash();
+                if (obstacle != null) obstacle.Smash(transform.position, transform.forward);
                 else Destroy(obstacleGo);
                 PlaySfx(crashSound, 0.6f);
                 if (sparkVfx != null) sparkVfx.Play();
+                DreamVfxHelper.SpawnBurst(transform.position + Vector3.up * 0.9f, new Color(0.35f, 0.95f, 1f, 1f), new Color(0.1f, 0.55f, 1f, 1f), 24, 5f, 12f);
                 return;
             }
 
@@ -717,6 +808,7 @@ namespace Workaholic.Dream
             if (sparkVfx != null) sparkVfx.Play();
             if (nitroVfx != null) nitroVfx.SetActive(false);
             if (shieldVfx != null) shieldVfx.SetActive(false);
+            if (_magnetAuraVfx != null) _magnetAuraVfx.gameObject.SetActive(false);
             if (_exhaustVfx != null) _exhaustVfx.Stop();
             if (_speedLinesVfx != null) _speedLinesVfx.Stop();
 
@@ -1063,17 +1155,11 @@ namespace Workaholic.Dream
             var rend = waveGo.GetComponent<Renderer>();
             if (rend != null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                mat = new Material(shader);
-                mat.color = new Color(0.25f, 0.88f, 1f, 0.55f);
-                mat.SetFloat("_Surface", 1f);
-                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                mat.SetInt("_ZWrite", 0);
-                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                mat.renderQueue = 3100;
+                mat = DreamVfxHelper.CreateUrpTransparentMaterial(new Color(0.28f, 0.92f, 1f, 0.6f), true);
                 rend.material = mat;
             }
+
+            DreamVfxHelper.SpawnBurst(center, new Color(0.45f, 0.95f, 1f, 1f), new Color(1f, 0.9f, 0.35f, 1f), 28, 8f, 18f, 0.18f, 0.4f, 0.5f, true, 0.1f);
 
             const float duration = 0.45f;
             float elapsed = 0f;
@@ -1087,9 +1173,10 @@ namespace Workaholic.Dream
 
                 if (mat != null)
                 {
-                    Color c = mat.color;
-                    c.a = Mathf.Lerp(0.55f, 0f, t);
-                    mat.color = c;
+                    Color c = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
+                    c.a = Mathf.Lerp(0.6f, 0f, t);
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                    if (mat.HasProperty("_Color")) mat.color = c;
                 }
                 yield return null;
             }
@@ -1103,6 +1190,7 @@ namespace Workaholic.Dream
         {
             IsMagnetActive = true;
             _magnetTimer = duration;
+            if (_magnetAuraVfx != null) _magnetAuraVfx.gameObject.SetActive(true);
             PlaySfx(powerUpSound);
             OnPowerUpActivated?.Invoke("Magnet", duration);
         }

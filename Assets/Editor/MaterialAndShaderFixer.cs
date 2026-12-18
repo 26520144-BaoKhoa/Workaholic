@@ -29,6 +29,7 @@ namespace Workaholic.Editor
         {
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             Shader urpUnlit = Shader.Find("Universal Render Pipeline/Unlit");
+            Shader urpParticleUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             Shader cwLit = Shader.Find("Curved World/Curved World Lit");
             Shader cwUnlit = Shader.Find("Curved World/Curved World Unlit");
             Shader tmpDf = Shader.Find("TextMeshPro/Distance Field");
@@ -55,6 +56,8 @@ namespace Workaholic.Editor
                     shaderName == "Unlit/Texture" ||
                     shaderName == "Unlit/Color" ||
                     shaderName == "Unlit/Transparent" ||
+                    shaderName.StartsWith("Particles/") ||
+                    shaderName.StartsWith("Mobile/Particles/") ||
                     shaderName.StartsWith("Legacy Shaders/");
 
                 if (isErrorOrMissing || isLegacyBuiltIn)
@@ -66,6 +69,14 @@ namespace Workaholic.Editor
                     if (lowerPath.Contains("sdf") || lowerPath.Contains("font") || lowerPath.Contains("liberationsans") || lowerPath.Contains("kanit"))
                     {
                         if (tmpDf != null) { mat.shader = tmpDf; changed = true; }
+                    }
+                    else if ((shaderName.Contains("Particles") || lowerPath.Contains("particle") || lowerPath.Contains("vfx") || lowerPath.Contains("fx")) && urpParticleUnlit != null)
+                    {
+                        mat.shader = urpParticleUnlit;
+                        ApplyTextureAndColor(mat, preservedTex, preservedColor);
+                        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        changed = true;
                     }
                     else if (lowerPath.Contains("unlit") || shaderName.Contains("Unlit"))
                     {
