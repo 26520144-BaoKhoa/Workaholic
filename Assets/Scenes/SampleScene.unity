@@ -6740,6 +6740,126 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 452796313}
   m_CullTransparentMesh: 1
+--- !u!1 &457765843
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 457765844}
+  - component: {fileID: 457765847}
+  - component: {fileID: 457765846}
+  - component: {fileID: 457765845}
+  m_Layer: 0
+  m_Name: CloseButton
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &457765844
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 457765843}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.24, y: 0.24, z: 0.24}
+  m_ConstrainProportionsScale: 1
+  m_Children: []
+  m_Father: {fileID: 1677225015}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 409, y: 832}
+  m_SizeDelta: {x: 2000, y: 1414}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &457765845
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 457765843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 0
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 457765846}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &457765846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 457765843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: b106829c41e24e24a9cdfe067d434397, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &457765847
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 457765843}
+  m_CullTransparentMesh: 1
 --- !u!1 &458415734
 GameObject:
   m_ObjectHideFlags: 0
@@ -7994,6 +8114,7 @@ MonoBehaviour:
   gameOverScreen: {fileID: 397380793}
   shopScreen: {fileID: 1087121334}
   settingsScreen: {fileID: 909221574}
+  reviveScreen: {fileID: 0}
   scoreText: {fileID: 1977670822}
   coinText: {fileID: 55369625}
   speedText: {fileID: 122698352}
@@ -15091,6 +15212,9 @@ MonoBehaviour:
   ambientAudio: {fileID: 958101581}
   bgmClip: {fileID: 8300000, guid: ab0ec419ab5da44498cc2b906642efa3, type: 3}
   ambientClip: {fileID: 8300000, guid: 7eccff066a5bf2b4da6535a7e4a1195a, type: 3}
+  maxRevivesPerRun: 3
+  baseReviveCoinCost: 50
+  reviveCountdownSeconds: 5
 --- !u!4 &958101584
 Transform:
   m_ObjectHideFlags: 0
@@ -19674,6 +19798,11 @@ MonoBehaviour:
   shieldVfx: {fileID: 0}
   nitroVfx: {fileID: 0}
   sparkVfx: {fileID: 0}
+  crashDuration: 1
+  riderEjectForwardSpeed: 7.5
+  riderEjectUpSpeed: 6.5
+  riderEjectSideSpeed: 3.2
+  bikeSkidDistance: 3.2
   engineAudio: {fileID: 1372432817}
   sfxAudio: {fileID: 1372432816}
   crashSound: {fileID: 8300000, guid: 53e3c6c0f397fd14282186ce50ac0077, type: 3}
@@ -23433,6 +23562,7 @@ RectTransform:
   - {fileID: 1068555603}
   - {fileID: 759154058}
   - {fileID: 151638061}
+  - {fileID: 457765844}
   m_Father: {fileID: 397380794}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -23454,6 +23584,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   endlessButton: {fileID: 0}
   storyButton: {fileID: 0}
+  closeButton: {fileID: 0}
 --- !u!114 &1677225017
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -6,6 +6,7 @@ public class GameOverNavBar : MonoBehaviour
 {
     [SerializeField] private Button endlessButton;
     [SerializeField] private Button storyButton;
+    [SerializeField] private GameObject closeButton;
 
     private static readonly string[] TabNames = { "PlayTab", "UpgradeTab", "StoreTab", "SettingTab" };
     private static readonly string[] HighlightNames = { "HL_Play", "HL_Upgrade", "HL_Store", "HL_Setting" };
@@ -60,6 +61,16 @@ public class GameOverNavBar : MonoBehaviour
             storyButton.onClick = new Button.ButtonClickedEvent();
             storyButton.onClick.AddListener(OnStoryPressed);
         }
+        if (closeButton == null) closeButton = FindChild("CloseButton");
+        if (closeButton != null)
+        {
+            Button cb = closeButton.GetComponent<Button>();
+            if (cb != null)
+            {
+                cb.onClick = new Button.ButtonClickedEvent();
+                cb.onClick.AddListener(ShowDefault);
+            }
+        }
     }
 
     public void ShowDefault()
@@ -69,6 +80,7 @@ public class GameOverNavBar : MonoBehaviour
             if (_tabs[i] != null) _tabs[i].SetActive(false);
             if (_highlights[i] != null) _highlights[i].SetActive(true);
         }
+        if (closeButton != null) closeButton.SetActive(false);
     }
 
     public void SelectTab(int index)
@@ -78,6 +90,7 @@ public class GameOverNavBar : MonoBehaviour
             if (_tabs[i] != null) _tabs[i].SetActive(i == index);
             if (_highlights[i] != null) _highlights[i].SetActive(i == index);
         }
+        if (closeButton != null) closeButton.SetActive(true);
     }
 
     private void OnEndlessPressed()
