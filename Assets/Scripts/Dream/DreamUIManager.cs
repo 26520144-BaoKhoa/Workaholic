@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -14,6 +15,7 @@ namespace Workaholic.Dream
         [SerializeField] private GameObject gameOverScreen;
         [SerializeField] private GameObject shopScreen;
         [SerializeField] private GameObject settingsScreen;
+        [SerializeField] private GameObject reviveScreen;
 
         [Header("HUD Elements")]
         [SerializeField] private TMP_Text scoreText;
@@ -92,7 +94,8 @@ namespace Workaholic.Dream
 
         public bool IsModalOpen =>
             (shopScreen != null && shopScreen.activeSelf) ||
-            (settingsScreen != null && settingsScreen.activeSelf);
+            (settingsScreen != null && settingsScreen.activeSelf) ||
+            (reviveScreen != null && reviveScreen.activeSelf);
 
         private DreamPlayerController _player;
         private float _nitroMaxDuration = 6f;
@@ -104,6 +107,19 @@ namespace Workaholic.Dream
         private int _previousHighScore = 0;
         private bool _announcedNewHighScore = false;
         private Coroutine _bannerCoroutine;
+        private Coroutine _reviveTimerCoroutine;
+
+        // Runtime-built Revive UI references
+        private Image _reviveTimerFill;
+        private TMP_Text _reviveTimerText;
+        private Button _reviveAdButton;
+        private Button _reviveCoinButton;
+        private TMP_Text _reviveCoinCostText;
+        private Button _reviveSkipButton;
+        private CanvasGroup _reviveCoinCanvasGroup;
+        private Action _onReviveAd;
+        private Action _onReviveCoins;
+        private Action _onReviveExpired;
 
         private static readonly Color SpeedNormalColor = Color.white;
         private static readonly Color SpeedNitroColor = new Color(1f, 0.58f, 0.14f);
@@ -245,6 +261,7 @@ namespace Workaholic.Dream
             if (hudScreen != null) hudScreen.SetActive(state == GameState.Playing);
             if (pauseScreen != null) pauseScreen.SetActive(state == GameState.Paused);
             if (gameOverScreen != null) gameOverScreen.SetActive(state == GameState.GameOver);
+            if (reviveScreen != null && state != GameState.RevivePrompt) reviveScreen.SetActive(false);
 
             if (state == GameState.StartScreen) RefreshStartStats();
             if (state == GameState.Playing && DreamGameManager.Instance != null)
@@ -491,6 +508,342 @@ namespace Workaholic.Dream
         private void OnRestartClicked()
         {
             if (DreamGameManager.Instance != null) DreamGameManager.Instance.RestartGame();
+        }
+
+        // ================= Revive Prompt UX/UI =================
+        public void ShowRevivePrompt(
+            int coinCost,
+            bool canAffordCoins,
+            float countdownSeconds,
+            Action onWatchAd,
+            Action onPayCoins,
+            Action onSkipOrExpire)
+        {
+            EnsureReviveScreen();
+            _onReviveAd = onWatchAd;
+            _onReviveCoins = onPayCoins;
+            _onReviveExpired = onSkipOrExpire;
+
+            if (_reviveCoinCostText != null)
+            {
+                _reviveCoinCostText.text = $"{coinCost} XU";
+            }
+            if (_reviveCoinButton != null)
+            {
+                _reviveCoinButton.interactable = canAffordCoins;
+            }
+            if (_reviveCoinCanvasGroup != null)
+            {
+                _reviveCoinCanvasGroup.alpha = canAffordCoins ? 1f : 0.45f;
+            }
+
+            if (reviveScreen != null) reviveScreen.SetActive(true);
+
+            if (_reviveTimerCoroutine != null) StopCoroutine(_reviveTimerCoroutine);
+            _reviveTimerCoroutine = StartCoroutine(ReviveCountdownCoroutine(countdownSeconds));
+        }
+
+        public void HideRevivePrompt()
+        {
+            if (_reviveTimerCoroutine != null)
+            {
+                StopCoroutine(_reviveTimerCoroutine);
+                _reviveTimerCoroutine = null;
+            }
+            if (reviveScreen != null) reviveScreen.SetActive(false);
+        }
+
+        private IEnumerator ReviveCountdownCoroutine(float duration)
+        {
+            float remaining = Mathf.Max(1f, duration);
+            float total = remaining;
+
+            while (remaining > 0f)
+            {
+                remaining -= Time.unscaledDeltaTime;
+                float norm = Mathf.Clamp01(remaining / total);
+                if (_reviveTimerFill != null) _reviveTimerFill.fillAmount = norm;
+                if (_reviveTimerText != null) _reviveTimerText.text = Mathf.CeilToInt(Mathf.Max(0f, remaining)).ToString();
+                yield return null;
+            }
+
+            HideRevivePrompt();
+            _onReviveExpired?.Invoke();
+        }
+
+        private void EnsureReviveScreen()
+        {
+            if (reviveScreen != null) return;
+
+            Transform canvasParent = transform;
+            if (gameOverScreen != null && gameOverScreen.transform.parent != null)
+                canvasParent = gameOverScreen.transform.parent;
+
+            Sprite roundedRect = CreateRoundedRectSprite(64, 64, 14);
+            Sprite circleSprite = CreateCircleSprite(96);
+            Sprite heartSprite = CreateHeartSprite(96);
+
+            // Root overlay (no dark blocker so player still sees bike & character on the road)
+            reviveScreen = new GameObject("RevivePromptScreen", typeof(RectTransform));
+            reviveScreen.transform.SetParent(canvasParent, false);
+            var rootRt = reviveScreen.GetComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            // Top Title
+            var titleGo = new GameObject("TitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            titleGo.transform.SetParent(reviveScreen.transform, false);
+            var titleRt = titleGo.GetComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0.5f, 0.5f);
+            titleRt.anchorMax = new Vector2(0.5f, 0.5f);
+            titleRt.anchoredPosition = new Vector2(0f, 230f);
+            titleRt.sizeDelta = new Vector2(600f, 54f);
+            var titleTmp = titleGo.GetComponent<TextMeshProUGUI>();
+            titleTmp.text = "HỒI SINH NGAY?";
+            titleTmp.fontSize = 36f;
+            titleTmp.fontStyle = FontStyles.Bold;
+            titleTmp.alignment = TextAlignmentOptions.Center;
+            titleTmp.color = Color.white;
+            ApplyTextOutline(titleTmp);
+
+            // Top Center Circular Countdown Timer
+            var timerBgGo = new GameObject("CountdownRing", typeof(RectTransform), typeof(Image));
+            timerBgGo.transform.SetParent(reviveScreen.transform, false);
+            var timerBgRt = timerBgGo.GetComponent<RectTransform>();
+            timerBgRt.anchorMin = new Vector2(0.5f, 0.5f);
+            timerBgRt.anchorMax = new Vector2(0.5f, 0.5f);
+            timerBgRt.anchoredPosition = new Vector2(0f, 155f);
+            timerBgRt.sizeDelta = new Vector2(88f, 88f);
+            var timerBgImg = timerBgGo.GetComponent<Image>();
+            timerBgImg.sprite = circleSprite;
+            timerBgImg.color = new Color(0.12f, 0.12f, 0.14f, 0.72f);
+
+            var timerFillGo = new GameObject("CountdownFill", typeof(RectTransform), typeof(Image));
+            timerFillGo.transform.SetParent(timerBgGo.transform, false);
+            var timerFillRt = timerFillGo.GetComponent<RectTransform>();
+            timerFillRt.anchorMin = Vector2.zero;
+            timerFillRt.anchorMax = Vector2.one;
+            timerFillRt.offsetMin = new Vector2(5f, 5f);
+            timerFillRt.offsetMax = new Vector2(-5f, -5f);
+            _reviveTimerFill = timerFillGo.GetComponent<Image>();
+            _reviveTimerFill.sprite = circleSprite;
+            _reviveTimerFill.type = Image.Type.Filled;
+            _reviveTimerFill.fillMethod = Image.FillMethod.Radial360;
+            _reviveTimerFill.fillOrigin = (int)Image.Origin360.Top;
+            _reviveTimerFill.fillClockwise = false;
+            _reviveTimerFill.color = new Color(0.95f, 0.95f, 0.98f, 0.9f);
+
+            var timerNumGo = new GameObject("CountdownNumber", typeof(RectTransform), typeof(TextMeshProUGUI));
+            timerNumGo.transform.SetParent(timerBgGo.transform, false);
+            var timerNumRt = timerNumGo.GetComponent<RectTransform>();
+            timerNumRt.anchorMin = Vector2.zero;
+            timerNumRt.anchorMax = Vector2.one;
+            timerNumRt.offsetMin = Vector2.zero;
+            timerNumRt.offsetMax = Vector2.zero;
+            _reviveTimerText = timerNumGo.GetComponent<TextMeshProUGUI>();
+            _reviveTimerText.text = "5";
+            _reviveTimerText.fontSize = 32f;
+            _reviveTimerText.fontStyle = FontStyles.Bold;
+            _reviveTimerText.alignment = TextAlignmentOptions.Center;
+            _reviveTimerText.color = new Color(0.15f, 0.15f, 0.18f, 1f);
+
+            // Cards Container (2 side-by-side cards like reference)
+            var cardsRow = new GameObject("ReviveCardsRow", typeof(RectTransform));
+            cardsRow.transform.SetParent(reviveScreen.transform, false);
+            var rowRt = cardsRow.GetComponent<RectTransform>();
+            rowRt.anchorMin = new Vector2(0.5f, 0.5f);
+            rowRt.anchorMax = new Vector2(0.5f, 0.5f);
+            rowRt.anchoredPosition = new Vector2(0f, -10f);
+            rowRt.sizeDelta = new Vector2(520f, 220f);
+
+            // Left Card: Watch Ad
+            _reviveAdButton = CreateReviveCard(
+                cardsRow.transform,
+                "WatchAdCard",
+                new Vector2(-132f, 0f),
+                roundedRect,
+                heartSprite,
+                "XEM QUẢNG CÁO",
+                Color.white,
+                out _
+            );
+            _reviveAdButton.onClick.AddListener(() => _onReviveAd?.Invoke());
+
+            // Right Card: Pay Coins
+            _reviveCoinButton = CreateReviveCard(
+                cardsRow.transform,
+                "CoinReviveCard",
+                new Vector2(132f, 0f),
+                roundedRect,
+                heartSprite,
+                "50 XU",
+                new Color(1f, 0.85f, 0.2f),
+                out _reviveCoinCostText
+            );
+            _reviveCoinCanvasGroup = _reviveCoinButton.gameObject.AddComponent<CanvasGroup>();
+            _reviveCoinButton.onClick.AddListener(() => _onReviveCoins?.Invoke());
+
+            // Bottom Skip Button
+            var skipGo = new GameObject("SkipReviveButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            skipGo.transform.SetParent(reviveScreen.transform, false);
+            var skipRt = skipGo.GetComponent<RectTransform>();
+            skipRt.anchorMin = new Vector2(0.5f, 0.5f);
+            skipRt.anchorMax = new Vector2(0.5f, 0.5f);
+            skipRt.anchoredPosition = new Vector2(0f, -165f);
+            skipRt.sizeDelta = new Vector2(180f, 46f);
+            var skipImg = skipGo.GetComponent<Image>();
+            skipImg.sprite = roundedRect;
+            skipImg.type = Image.Type.Sliced;
+            skipImg.color = new Color(0.12f, 0.12f, 0.14f, 0.72f);
+
+            var skipLabelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            skipLabelGo.transform.SetParent(skipGo.transform, false);
+            var skipLabelRt = skipLabelGo.GetComponent<RectTransform>();
+            skipLabelRt.anchorMin = Vector2.zero;
+            skipLabelRt.anchorMax = Vector2.one;
+            skipLabelRt.offsetMin = Vector2.zero;
+            skipLabelRt.offsetMax = Vector2.zero;
+            var skipTmp = skipLabelGo.GetComponent<TextMeshProUGUI>();
+            skipTmp.text = "BỎ QUA";
+            skipTmp.fontSize = 22f;
+            skipTmp.fontStyle = FontStyles.Bold;
+            skipTmp.alignment = TextAlignmentOptions.Center;
+            skipTmp.color = new Color(0.92f, 0.92f, 0.92f);
+
+            _reviveSkipButton = skipGo.GetComponent<Button>();
+            _reviveSkipButton.onClick.AddListener(() =>
+            {
+                HideRevivePrompt();
+                _onReviveExpired?.Invoke();
+            });
+
+            reviveScreen.SetActive(false);
+        }
+
+        private Button CreateReviveCard(
+            Transform parent,
+            string name,
+            Vector2 anchoredPos,
+            Sprite bgSprite,
+            Sprite heartSprite,
+            string labelText,
+            Color labelColor,
+            out TMP_Text labelTmp)
+        {
+            var cardGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            cardGo.transform.SetParent(parent, false);
+            var cardRt = cardGo.GetComponent<RectTransform>();
+            cardRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRt.anchoredPosition = anchoredPos;
+            cardRt.sizeDelta = new Vector2(228f, 210f);
+
+            var bgImg = cardGo.GetComponent<Image>();
+            bgImg.sprite = bgSprite;
+            bgImg.type = Image.Type.Sliced;
+            bgImg.color = new Color(0.18f, 0.18f, 0.2f, 0.65f);
+
+            var heartGo = new GameObject("HeartIcon", typeof(RectTransform), typeof(Image));
+            heartGo.transform.SetParent(cardGo.transform, false);
+            var heartRt = heartGo.GetComponent<RectTransform>();
+            heartRt.anchorMin = new Vector2(0.5f, 0.5f);
+            heartRt.anchorMax = new Vector2(0.5f, 0.5f);
+            heartRt.anchoredPosition = new Vector2(0f, 22f);
+            heartRt.sizeDelta = new Vector2(124f, 114f);
+            var heartImg = heartGo.GetComponent<Image>();
+            heartImg.sprite = heartSprite;
+            heartImg.color = new Color(0.92f, 0.1f, 0.14f, 1f);
+            heartImg.raycastTarget = false;
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            lblGo.transform.SetParent(cardGo.transform, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = new Vector2(0f, 0f);
+            lblRt.anchorMax = new Vector2(1f, 0f);
+            lblRt.pivot = new Vector2(0.5f, 0f);
+            lblRt.anchoredPosition = new Vector2(0f, 14f);
+            lblRt.sizeDelta = new Vector2(-16f, 44f);
+            labelTmp = lblGo.GetComponent<TextMeshProUGUI>();
+            labelTmp.text = labelText;
+            labelTmp.fontSize = 23f;
+            labelTmp.fontStyle = FontStyles.Bold;
+            labelTmp.alignment = TextAlignmentOptions.Center;
+            labelTmp.color = labelColor;
+            labelTmp.raycastTarget = false;
+            ApplyTextOutline(labelTmp);
+
+            return cardGo.GetComponent<Button>();
+        }
+
+        private static void ApplyTextOutline(TMP_Text tmp)
+        {
+            tmp.outlineWidth = 0.25f;
+            tmp.outlineColor = new Color32(15, 15, 18, 235);
+        }
+
+        private static Sprite CreateRoundedRectSprite(int width, int height, int radius)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color clear = new Color(1f, 1f, 1f, 0f);
+            Color white = Color.white;
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int dx = Mathf.Max(0, radius - Mathf.Min(x, width - 1 - x));
+                    int dy = Mathf.Max(0, radius - Mathf.Min(y, height - 1 - y));
+                    bool inside = (dx * dx + dy * dy) <= radius * radius;
+                    tex.SetPixel(x, y, inside ? white : clear);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+        }
+
+        private static Sprite CreateCircleSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float r = size * 0.5f - 1f;
+            Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), center);
+                    float alpha = Mathf.Clamp01(r - dist + 0.5f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+
+        private static Sprite CreateHeartSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // Implicit heart curve: (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+                    float nx = (x / (float)(size - 1)) * 2.5f - 1.25f;
+                    float ny = (y / (float)(size - 1)) * 2.5f - 1.1f;
+                    float a = nx * nx + ny * ny - 1f;
+                    float val = a * a * a - (nx * nx * ny * ny * ny);
+                    float alpha = Mathf.Clamp01(-val * 8f + 0.5f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
         }
     }
 }

@@ -32,6 +32,13 @@ namespace Workaholic.Dream
         [SerializeField] private GameObject nitroVfx;
         [SerializeField] private ParticleSystem sparkVfx;
 
+        [Header("Crash Effect")]
+        [SerializeField] private float crashDuration = 1.0f;
+        [SerializeField] private float riderEjectForwardSpeed = 7.5f;
+        [SerializeField] private float riderEjectUpSpeed = 6.5f;
+        [SerializeField] private float riderEjectSideSpeed = 3.2f;
+        [SerializeField] private float bikeSkidDistance = 3.2f;
+
         [Header("Audio")]
         [SerializeField] private AudioSource engineAudio;
         [SerializeField] private AudioSource sfxAudio;
@@ -48,6 +55,7 @@ namespace Workaholic.Dream
         public bool HasShield { get; private set; }
         public bool IsMagnetActive { get; private set; }
         public bool IsDead { get; private set; }
+        public bool IsReviving { get; private set; }
         public float DistanceTravelled { get; private set;  }
         public Vector3 Heading => transform.forward;
 
@@ -63,6 +71,19 @@ namespace Workaholic.Dream
         private DreamTurnZone _currentTurnZone;
         private int _queuedTurn;
 
+        // Cached defaults for clean reset after crash
+        private Transform _riderOriginalParent;
+        private Vector3 _riderInitialLocalPos;
+        private Quaternion _riderInitialLocalRot;
+        private Vector3 _bikeInitialLocalPos;
+        private Quaternion _bikeInitialLocalRot;
+        private Animator _riderAnimator;
+        private Coroutine _crashCoroutine;
+        private Coroutine _reviveCoroutine;
+        private bool _cachedVisualDefaults;
+        private float _speedBeforeCrash;
+        private float _reviveInvincibleTimer;
+
         // Swipe input tracking
         private Vector2 _touchStartPos;
         private bool _isSwiping;
@@ -72,6 +93,7 @@ namespace Workaholic.Dream
         public event Action<int> OnCoinCollected;
         public event Action<string, float> OnPowerUpActivated; // name, duration
         public event Action OnPlayerCrashed;
+        public event Action OnReviveShockwave;
 
         public void ConfigureComponents(AudioSource engine, AudioSource sfx, AudioClip crash, AudioClip coin, AudioClip powerUp, AudioClip nitro, Transform bike, Transform rider)
         {
@@ -103,12 +125,31 @@ namespace Workaholic.Dream
 
         private void Start()
         {
+            CacheVisualDefaults();
             EnsurePowerUpVfx();
             if (engineAudio != null && !engineAudio.isPlaying)
             {
                 engineAudio.loop = true;
                 engineAudio.Play();
             }
+        }
+
+        private void CacheVisualDefaults()
+        {
+            if (_cachedVisualDefaults) return;
+            if (bikeVisual != null)
+            {
+                _bikeInitialLocalPos = bikeVisual.localPosition;
+                _bikeInitialLocalRot = bikeVisual.localRotation;
+            }
+            if (riderVisual != null)
+            {
+                _riderOriginalParent = riderVisual.parent;
+                _riderInitialLocalPos = riderVisual.localPosition;
+                _riderInitialLocalRot = riderVisual.localRotation;
+                _riderAnimator = riderVisual.GetComponentInChildren<Animator>();
+            }
+            _cachedVisualDefaults = true;
         }
 
         private void EnsurePowerUpVfx()
@@ -242,9 +283,47 @@ namespace Workaholic.Dream
             IsMagnetActive = false;
             IsDead = false;
 
+            if (_crashCoroutine != null)
+            {
+                StopCoroutine(_crashCoroutine);
+                _crashCoroutine = null;
+            }
+            if (_reviveCoroutine != null)
+            {
+                StopCoroutine(_reviveCoroutine);
+                _reviveCoroutine = null;
+            }
+            IsReviving = false;
+            _reviveInvincibleTimer = 0f;
+            SetVisualsVisible(true);
+
             if (shieldVfx != null) shieldVfx.SetActive(false);
             if (nitroVfx != null) nitroVfx.SetActive(false);
-            if (bikeVisual != null) bikeVisual.localRotation = Quaternion.identity;
+            if (_exhaustVfx != null) _exhaustVfx.Play();
+            if (_speedLinesVfx != null) _speedLinesVfx.Play();
+
+            if (_cachedVisualDefaults)
+            {
+                if (bikeVisual != null)
+                {
+                    bikeVisual.localPosition = _bikeInitialLocalPos;
+                    bikeVisual.localRotation = _bikeInitialLocalRot;
+                }
+                if (riderVisual != null)
+                {
+                    riderVisual.SetParent(_riderOriginalParent, false);
+                    riderVisual.localPosition = _riderInitialLocalPos;
+                    riderVisual.localRotation = _riderInitialLocalRot;
+                }
+                if (_riderAnimator != null)
+                {
+                    _riderAnimator.enabled = true;
+                }
+            }
+            else if (bikeVisual != null)
+            {
+                bikeVisual.localRotation = Quaternion.identity;
+            }
 
             if (engineAudio != null)
             {
@@ -405,6 +484,24 @@ namespace Workaholic.Dream
                     IsMagnetActive = false;
                 }
             }
+
+            if (_reviveInvincibleTimer > 0f)
+            {
+                _reviveInvincibleTimer -= Time.deltaTime;
+                bool visible = Mathf.Sin(Time.time * 28f) > -0.25f;
+                SetVisualsVisible(_reviveInvincibleTimer <= 0f || visible);
+            }
+        }
+
+        private void SetVisualsVisible(bool visible)
+        {
+            if (bikeVisual == null) return;
+            var renderers = bikeVisual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (shieldVfx != null && renderers[i].gameObject == shieldVfx) continue;
+                renderers[i].enabled = visible;
+            }
         }
 
         private void ApplyMovement()
@@ -530,10 +627,11 @@ namespace Workaholic.Dream
         }
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            if (IsDead) return;
+            if (IsDead || IsReviving) return;
 
             if (hit.gameObject.GetComponent<DreamDeadEnd>() != null)
             {
+                if (_reviveInvincibleTimer > 0f) return;
                 CrashAndDie();
                 return;
             }
@@ -557,6 +655,13 @@ namespace Workaholic.Dream
 
         private void HandleObstacleHit(DreamObstacle obstacle, GameObject obstacleGo)
         {
+            if (_reviveInvincibleTimer > 0f)
+            {
+                if (obstacle != null) obstacle.Smash();
+                else Destroy(obstacleGo);
+                return;
+            }
+
             // Case 1: Nitro active -> Smash obstacle!
             if (IsNitroActive)
             {
@@ -602,19 +707,395 @@ namespace Workaholic.Dream
         {
             if (IsDead) return;
             IsDead = true;
+            _speedBeforeCrash = CurrentSpeed;
             CurrentSpeed = 0f;
+
+            CacheVisualDefaults();
 
             PlaySfx(crashSound);
             if (engineAudio != null) engineAudio.Stop();
             if (sparkVfx != null) sparkVfx.Play();
+            if (nitroVfx != null) nitroVfx.SetActive(false);
+            if (shieldVfx != null) shieldVfx.SetActive(false);
+            if (_exhaustVfx != null) _exhaustVfx.Stop();
+            if (_speedLinesVfx != null) _speedLinesVfx.Stop();
 
-            // Knock back bike
-            if (bikeVisual != null)
-            {
-                bikeVisual.localRotation = Quaternion.Euler(-25f, 35f, -40f);
-            }
+            if (_crashCoroutine != null) StopCoroutine(_crashCoroutine);
+            _crashCoroutine = StartCoroutine(PlayCrashEffectCoroutine());
 
             OnPlayerCrashed?.Invoke();
+        }
+
+        private System.Collections.IEnumerator PlayCrashEffectCoroutine()
+        {
+            float sideDir = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+
+            // Detach rider from bikeVisual so rider and bike fall independently
+            if (riderVisual != null)
+            {
+                riderVisual.SetParent(transform, true);
+                if (_riderAnimator != null) _riderAnimator.enabled = false;
+            }
+
+            Vector3 bikeStartPos = bikeVisual != null ? bikeVisual.localPosition : Vector3.zero;
+            Quaternion bikeStartRot = bikeVisual != null ? bikeVisual.localRotation : Quaternion.identity;
+            Vector3 bikeEndPos = bikeStartPos + new Vector3(0.45f * sideDir, 0.18f, bikeSkidDistance);
+            Quaternion bikeEndRot = Quaternion.Euler(8f, 28f * sideDir, 84f * sideDir);
+
+            Vector3 riderPos = riderVisual != null ? riderVisual.localPosition : Vector3.zero;
+            Quaternion riderStartRot = riderVisual != null ? riderVisual.localRotation : Quaternion.identity;
+            Vector3 riderVel = new Vector3(-sideDir * riderEjectSideSpeed, riderEjectUpSpeed, riderEjectForwardSpeed);
+            Quaternion riderFallRot = Quaternion.Euler(88f, -35f * sideDir, 20f * sideDir);
+
+            const float groundY = 0.18f;
+            float elapsed = 0f;
+            float totalTime = Mathf.Max(0.4f, crashDuration);
+            bool riderLanded = false;
+
+            while (elapsed < totalTime)
+            {
+                float dt = Time.deltaTime;
+                elapsed += dt;
+                float t = Mathf.Clamp01(elapsed / totalTime);
+
+                // 1. Bike tips over onto its side and skids to a stop on the road
+                if (bikeVisual != null)
+                {
+                    float skidEase = 1f - Mathf.Pow(1f - t, 3f); // fast slide then friction stop
+                    float tipEase = Mathf.Clamp01(t / 0.55f);
+                    tipEase = tipEase * tipEase * (3f - 2f * tipEase);
+
+                    Vector3 pos = Vector3.Lerp(bikeStartPos, bikeEndPos, skidEase);
+                    // Slight bounce when bike hits the road
+                    if (t > 0.45f && t < 0.7f)
+                    {
+                        float bouncePhase = (t - 0.45f) / 0.25f;
+                        pos.y += Mathf.Sin(bouncePhase * Mathf.PI) * 0.12f;
+                    }
+                    bikeVisual.localPosition = pos;
+                    bikeVisual.localRotation = Quaternion.Slerp(bikeStartRot, bikeEndRot, tipEase);
+                }
+
+                // 2. Rider flies off the bike, tumbles, bounces once, and lies on the road
+                if (riderVisual != null)
+                {
+                    if (!riderLanded)
+                    {
+                        riderVel.y += gravity * dt;
+                        riderPos += riderVel * dt;
+
+                        if (riderPos.y <= groundY)
+                        {
+                            riderPos.y = groundY;
+                            if (riderVel.y < -2.4f)
+                            {
+                                riderVel.y = -riderVel.y * 0.25f;
+                                riderVel.x *= 0.45f;
+                                riderVel.z *= 0.45f;
+                            }
+                            else
+                            {
+                                riderVel.y = 0f;
+                                riderLanded = true;
+                            }
+                        }
+
+                        riderVisual.localPosition = riderPos;
+                        float tumbleT = Mathf.Clamp01(t / 0.65f);
+                        riderVisual.localRotation = Quaternion.Slerp(riderStartRot, riderFallRot, tumbleT);
+                    }
+                    else
+                    {
+                        // Slide to a stop on the road
+                        riderVel.x = Mathf.MoveTowards(riderVel.x, 0f, 12f * dt);
+                        riderVel.z = Mathf.MoveTowards(riderVel.z, 0f, 12f * dt);
+                        riderPos += new Vector3(riderVel.x, 0f, riderVel.z) * dt;
+                        riderPos.y = groundY;
+                        riderVisual.localPosition = riderPos;
+                        riderVisual.localRotation = Quaternion.Slerp(riderVisual.localRotation, riderFallRot, 12f * dt);
+                    }
+                }
+
+                yield return null;
+            }
+
+            if (bikeVisual != null)
+            {
+                bikeVisual.localPosition = bikeEndPos;
+                bikeVisual.localRotation = bikeEndRot;
+            }
+            if (riderVisual != null)
+            {
+                riderPos.y = groundY;
+                riderVisual.localPosition = riderPos;
+                riderVisual.localRotation = riderFallRot;
+            }
+            _crashCoroutine = null;
+        }
+
+        public void Revive(Action onReviveComplete = null)
+        {
+            if (!IsDead || IsReviving) return;
+            if (_crashCoroutine != null)
+            {
+                StopCoroutine(_crashCoroutine);
+                _crashCoroutine = null;
+            }
+            if (_reviveCoroutine != null) StopCoroutine(_reviveCoroutine);
+            _reviveCoroutine = StartCoroutine(PlayReviveShockwaveCoroutine(onReviveComplete));
+        }
+
+        private System.Collections.IEnumerator PlayReviveShockwaveCoroutine(Action onReviveComplete)
+        {
+            IsReviving = true;
+            CacheVisualDefaults();
+
+            // Collect nearby obstacles around the player to levitate & blast away
+            var nearbyObstacles = CollectNearbyObstacles(28f);
+            var obsStartPos = new Vector3[nearbyObstacles.Count];
+            var obsTargetPos = new Vector3[nearbyObstacles.Count];
+            var obsStartRot = new Quaternion[nearbyObstacles.Count];
+            var obsTargetRot = new Quaternion[nearbyObstacles.Count];
+
+            for (int i = 0; i < nearbyObstacles.Count; i++)
+            {
+                GameObject go = nearbyObstacles[i];
+                if (go == null) continue;
+
+                // Disable colliders & traffic movement so they can't hit player during revive
+                var cols = go.GetComponentsInChildren<Collider>();
+                for (int c = 0; c < cols.Length; c++) cols[c].enabled = false;
+
+                var dreamObs = go.GetComponent<DreamObstacle>();
+                if (dreamObs != null) dreamObs.enabled = false;
+
+                var rb = go.GetComponent<Rigidbody>();
+                if (rb != null) rb.isKinematic = true;
+
+                obsStartPos[i] = go.transform.position;
+                float liftHeight = UnityEngine.Random.Range(2.4f, 4.2f);
+                obsTargetPos[i] = obsStartPos[i] + Vector3.up * liftHeight;
+                obsStartRot[i] = go.transform.rotation;
+                obsTargetRot[i] = obsStartRot[i] * Quaternion.Euler(
+                    UnityEngine.Random.Range(-14f, 14f),
+                    UnityEngine.Random.Range(-12f, 12f),
+                    UnityEngine.Random.Range(-14f, 14f)
+                );
+            }
+
+            // Prepare bike & rider levitation
+            Vector3 bikeStartPos = bikeVisual != null ? bikeVisual.localPosition : Vector3.zero;
+            Quaternion bikeStartRot = bikeVisual != null ? bikeVisual.localRotation : Quaternion.identity;
+            Vector3 bikeFloatPos = _bikeInitialLocalPos + Vector3.up * 2.4f;
+
+            // Rider target in Player space while floating up with bike
+            Vector3 riderStartPos = riderVisual != null ? riderVisual.localPosition : Vector3.zero;
+            Quaternion riderStartRot = riderVisual != null ? riderVisual.localRotation : Quaternion.identity;
+            Vector3 riderFloatTargetPos = bikeFloatPos + _riderInitialLocalPos;
+            Quaternion riderFloatTargetRot = _bikeInitialLocalRot * _riderInitialLocalRot;
+
+            PlaySfx(powerUpSound, 0.9f);
+
+            // Phase 1: Levitate player, bike, and nearby obstacles into the air
+            const float liftDuration = 0.65f;
+            float elapsed = 0f;
+            while (elapsed < liftDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / liftDuration);
+                float ease = 1f - Mathf.Pow(1f - t, 3f);
+
+                if (bikeVisual != null)
+                {
+                    bikeVisual.localPosition = Vector3.Lerp(bikeStartPos, bikeFloatPos, ease);
+                    bikeVisual.localRotation = Quaternion.Slerp(bikeStartRot, _bikeInitialLocalRot, ease);
+                }
+
+                if (riderVisual != null)
+                {
+                    riderVisual.localPosition = Vector3.Lerp(riderStartPos, riderFloatTargetPos, ease);
+                    riderVisual.localRotation = Quaternion.Slerp(riderStartRot, riderFloatTargetRot, ease);
+                }
+
+                for (int i = 0; i < nearbyObstacles.Count; i++)
+                {
+                    if (nearbyObstacles[i] == null) continue;
+                    nearbyObstacles[i].transform.position = Vector3.Lerp(obsStartPos[i], obsTargetPos[i], ease);
+                    nearbyObstacles[i].transform.rotation = Quaternion.Slerp(obsStartRot[i], obsTargetRot[i], ease);
+                }
+
+                yield return null;
+            }
+
+            // Re-attach rider cleanly onto bikeVisual at the peak of levitation
+            if (riderVisual != null)
+            {
+                riderVisual.SetParent(_riderOriginalParent, false);
+                riderVisual.localPosition = _riderInitialLocalPos;
+                riderVisual.localRotation = _riderInitialLocalRot;
+                if (_riderAnimator != null) _riderAnimator.enabled = true;
+            }
+
+            // Phase 2: Shockwave blast pushes all floating obstacles outward & player lands on road
+            OnReviveShockwave?.Invoke();
+            PlaySfx(nitroSound != null ? nitroSound : crashSound, 0.95f);
+            if (sparkVfx != null) sparkVfx.Play();
+            StartCoroutine(SpawnShockwaveVisualCoroutine(transform.position + Vector3.up * 1.4f));
+
+            Vector3 blastOrigin = transform.position;
+            for (int i = 0; i < nearbyObstacles.Count; i++)
+            {
+                GameObject go = nearbyObstacles[i];
+                if (go == null) continue;
+
+                var dreamObs = go.GetComponent<DreamObstacle>();
+                var rb = go.GetComponent<Rigidbody>();
+                if (rb == null) rb = go.AddComponent<Rigidbody>();
+                rb.isKinematic = false;
+                rb.useGravity = true;
+
+                Vector3 away = go.transform.position - blastOrigin;
+                away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = transform.forward;
+                away.Normalize();
+
+                Vector3 impulse = away * UnityEngine.Random.Range(22f, 34f)
+                                + Vector3.up * UnityEngine.Random.Range(10f, 18f)
+                                + transform.forward * 10f;
+                rb.AddForce(impulse, ForceMode.Impulse);
+                rb.AddTorque(UnityEngine.Random.insideUnitSphere * 35f, ForceMode.Impulse);
+
+                if (dreamObs != null) Destroy(go, 2.2f);
+                else Destroy(go, 2.2f);
+            }
+
+            // Smoothly land bike & rider back onto the road
+            const float landDuration = 0.45f;
+            elapsed = 0f;
+            while (elapsed < landDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / landDuration);
+                float ease = t * t * (3f - 2f * t);
+
+                if (bikeVisual != null)
+                {
+                    bikeVisual.localPosition = Vector3.Lerp(bikeFloatPos, _bikeInitialLocalPos, ease);
+                    bikeVisual.localRotation = _bikeInitialLocalRot;
+                }
+
+                yield return null;
+            }
+
+            if (bikeVisual != null)
+            {
+                bikeVisual.localPosition = _bikeInitialLocalPos;
+                bikeVisual.localRotation = _bikeInitialLocalRot;
+            }
+
+            // Phase 3: Resume driving with brief invincibility
+            IsDead = false;
+            IsReviving = false;
+            CurrentSpeed = Mathf.Max(startSpeed, _speedBeforeCrash * 0.85f);
+            _velocity = Vector3.zero;
+            _reviveInvincibleTimer = 2.2f;
+
+            if (engineAudio != null)
+            {
+                engineAudio.pitch = 1.0f;
+                if (!engineAudio.isPlaying) engineAudio.Play();
+            }
+            if (_exhaustVfx != null) _exhaustVfx.Play();
+            if (_speedLinesVfx != null) _speedLinesVfx.Play();
+
+            _reviveCoroutine = null;
+            onReviveComplete?.Invoke();
+        }
+
+        private System.Collections.Generic.List<GameObject> CollectNearbyObstacles(float radius)
+        {
+            var result = new System.Collections.Generic.List<GameObject>();
+            var seen = new System.Collections.Generic.HashSet<GameObject>();
+
+            var allObstacles = FindObjectsByType<DreamObstacle>(FindObjectsSortMode.None);
+            for (int i = 0; i < allObstacles.Length; i++)
+            {
+                var obs = allObstacles[i];
+                if (obs == null) continue;
+                if (Vector3.Distance(transform.position, obs.transform.position) <= radius && seen.Add(obs.gameObject))
+                {
+                    result.Add(obs.gameObject);
+                }
+            }
+
+            var hits = Physics.OverlapSphere(transform.position, radius);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var col = hits[i];
+                if (col == null) continue;
+                var obs = col.GetComponentInParent<DreamObstacle>();
+                GameObject rootGo = obs != null ? obs.gameObject : col.gameObject;
+                if (rootGo == gameObject || rootGo.transform.IsChildOf(transform)) continue;
+
+                if (obs != null
+                    || rootGo.CompareTag("Obstacle")
+                    || rootGo.CompareTag("Bike Obstacle")
+                    || rootGo.CompareTag("Big Obstacle")
+                    || rootGo.CompareTag("Medium Obstacle"))
+                {
+                    if (seen.Add(rootGo)) result.Add(rootGo);
+                }
+            }
+
+            return result;
+        }
+
+        private System.Collections.IEnumerator SpawnShockwaveVisualCoroutine(Vector3 center)
+        {
+            var waveGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            waveGo.name = "ReviveShockwaveVFX";
+            var col = waveGo.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            waveGo.transform.position = center;
+            waveGo.transform.localScale = Vector3.one * 0.6f;
+
+            Material mat = null;
+            var rend = waveGo.GetComponent<Renderer>();
+            if (rend != null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                mat = new Material(shader);
+                mat.color = new Color(0.25f, 0.88f, 1f, 0.55f);
+                mat.SetFloat("_Surface", 1f);
+                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetInt("_ZWrite", 0);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = 3100;
+                rend.material = mat;
+            }
+
+            const float duration = 0.45f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float ease = 1f - Mathf.Pow(1f - t, 2f);
+                float scale = Mathf.Lerp(0.6f, 28f, ease);
+                waveGo.transform.localScale = new Vector3(scale, scale * 0.45f, scale);
+
+                if (mat != null)
+                {
+                    Color c = mat.color;
+                    c.a = Mathf.Lerp(0.55f, 0f, t);
+                    mat.color = c;
+                }
+                yield return null;
+            }
+
+            if (mat != null) Destroy(mat);
+            Destroy(waveGo);
         }
 
         // ================= Power-Up Applications =================
