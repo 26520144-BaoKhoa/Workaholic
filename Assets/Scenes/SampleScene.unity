@@ -6441,7 +6441,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &436695878
 RectTransform:
   m_ObjectHideFlags: 0
@@ -8148,30 +8148,30 @@ MonoBehaviour:
   finalCoinsText: {fileID: 1292124642}
   highScoreText: {fileID: 1964094175}
   restartButton: {fileID: 1920060642}
-  homeButton: {fileID: 1793738981}
+  homeButton: {fileID: 1920060642}
   gameOverShopButton: {fileID: 846015630}
-  shopTotalCoinsText: {fileID: 120209560}
-  magnetLevelText: {fileID: 2121095948}
-  magnetCostText: {fileID: 632188027}
-  upgradeMagnetButton: {fileID: 319640607}
-  nitroLevelText: {fileID: 491653222}
-  nitroCostText: {fileID: 468734634}
-  upgradeNitroButton: {fileID: 1620759043}
-  multiplierLevelText: {fileID: 177136886}
-  multiplierCostText: {fileID: 417871275}
+  shopTotalCoinsText: {fileID: 2023742795}
+  magnetLevelText: {fileID: 1328742996}
+  magnetCostText: {fileID: 1057636310}
+  upgradeMagnetButton: {fileID: 579182975}
+  nitroLevelText: {fileID: 1158756846}
+  nitroCostText: {fileID: 1057636310}
+  upgradeNitroButton: {fileID: 317167730}
+  multiplierLevelText: {fileID: 922444805}
+  multiplierCostText: {fileID: 1092765732}
   upgradeMultiplierButton: {fileID: 442247611}
-  dodgeLevelText: {fileID: 1563359142}
-  dodgeCostText: {fileID: 918714067}
-  upgradeDodgeButton: {fileID: 1995036160}
-  coinBonusLevelText: {fileID: 2024437961}
-  coinBonusCostText: {fileID: 918714067}
-  upgradeCoinBonusButton: {fileID: 1342900533}
-  powerUpLevelText: {fileID: 1650022937}
-  powerUpCostText: {fileID: 1088507469}
-  upgradePowerUpButton: {fileID: 127678062}
-  startShieldLevelText: {fileID: 1447455942}
-  startShieldCostText: {fileID: 1898457755}
-  upgradeStartShieldButton: {fileID: 690868963}
+  dodgeLevelText: {fileID: 159140999}
+  dodgeCostText: {fileID: 167615650}
+  upgradeDodgeButton: {fileID: 1730110754}
+  coinBonusLevelText: {fileID: 1019889920}
+  coinBonusCostText: {fileID: 252072622}
+  upgradeCoinBonusButton: {fileID: 996850909}
+  powerUpLevelText: {fileID: 511915166}
+  powerUpCostText: {fileID: 1423058234}
+  upgradePowerUpButton: {fileID: 971093794}
+  startShieldLevelText: {fileID: 2106280387}
+  startShieldCostText: {fileID: 1736199548}
+  upgradeStartShieldButton: {fileID: 174908998}
   shopCloseButton: {fileID: 1434694945}
   musicSlider: {fileID: 1848832713}
   sfxSlider: {fileID: 144380500}
@@ -27385,7 +27385,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1920060639
 RectTransform:
   m_ObjectHideFlags: 0
@@ -27462,7 +27462,7 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 0
+  m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
@@ -28676,7 +28676,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1993309870
 RectTransform:
   m_ObjectHideFlags: 0
@@ -29473,7 +29473,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2056382291
 RectTransform:
   m_ObjectHideFlags: 0
