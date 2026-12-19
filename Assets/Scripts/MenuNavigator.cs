@@ -50,7 +50,7 @@ public class MenuNavigator : MonoBehaviour
         if (index == 2) RefreshStoreSkins();
     }
 
-    private void EnsureStoreSkinTab()
+    public void EnsureStoreSkinTab()
     {
         if (tabs == null || tabs.Length <= 2 || tabs[2] != null || modeScreen == null) return;
 
@@ -208,7 +208,7 @@ public class MenuNavigator : MonoBehaviour
         }
     }
 
-    private void RefreshStoreSkins()
+    public void RefreshStoreSkins()
     {
         var gm = DreamGameManager.Instance ?? FindFirstObjectByType<DreamGameManager>();
         if (gm == null) return;

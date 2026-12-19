@@ -8,13 +8,14 @@ public class GameOverNavBar : MonoBehaviour
     [SerializeField] private Button storyButton;
     [SerializeField] private GameObject closeButton;
 
-    private static readonly string[] TabNames = { "PlayTab", "UpgradeTab", "StoreTab", "SettingTab" };
+    private static readonly string[] TabNames = { "PlayTab", "UpgradeTab", "StoreSkinTab", "SettingTab" };
     private static readonly string[] HighlightNames = { "HL_Play", "HL_Upgrade", "HL_Store", "HL_Setting" };
     private static readonly string[] HitNames = { "Hit_Play", "Hit_Upgrade", "Hit_Store", "Hit_Setting" };
 
     private readonly GameObject[] _tabs = new GameObject[4];
     private readonly GameObject[] _highlights = new GameObject[4];
     private bool _wired;
+    private MenuNavigator _storeNav;
 
     private void Awake()
     {
@@ -45,7 +46,11 @@ public class GameOverNavBar : MonoBehaviour
             btn.onClick = new Button.ButtonClickedEvent();
             btn.onClick.AddListener(() => SelectTab(index));
         }
-
+        _storeNav = GetComponent<MenuNavigator>();
+        if (_storeNav == null) _storeNav = gameObject.AddComponent<MenuNavigator>();
+        _storeNav.modeScreen = gameObject;
+        _storeNav.tabs = new GameObject[] { _tabs[0], _tabs[1], _tabs[2], _tabs[3] };
+        _storeNav.navHighlights = new GameObject[0];
 
         if (endlessButton == null) endlessButton = FindButtonContaining("endless");
         if (storyButton == null) storyButton = FindButtonContaining("story");
@@ -85,12 +90,18 @@ public class GameOverNavBar : MonoBehaviour
 
     public void SelectTab(int index)
     {
+        if (index == 2 && _storeNav != null)
+        {
+            _storeNav.EnsureStoreSkinTab();
+            _tabs[2] = _storeNav.tabs[2];
+        }
         for (int i = 0; i < 4; i++)
         {
             if (_tabs[i] != null) _tabs[i].SetActive(i == index);
             if (_highlights[i] != null) _highlights[i].SetActive(i == index);
         }
         if (closeButton != null) closeButton.SetActive(true);
+        if (index == 2 && _storeNav != null) _storeNav.RefreshStoreSkins();
     }
 
     private void OnEndlessPressed()
