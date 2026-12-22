@@ -12409,7 +12409,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &799249841
 RectTransform:
   m_ObjectHideFlags: 0
@@ -19788,7 +19788,7 @@ MonoBehaviour:
   tiltAngle: 18
   tiltSpeed: 12
   startSpeed: 14
-  maxSpeed: 99
+  maxSpeed: 999
   speedIncreaseRate: 0.35
   nitroSpeedMultiplier: 2
   gravity: -26
